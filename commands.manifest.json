@@ -5306,7 +5306,6 @@
           },
           "reminderHours": {
             "default": [
-              72,
               24
             ],
             "maxItems": 5,

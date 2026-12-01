@@ -150,8 +150,7 @@ Decided: the last reminder and DM go out at T-24h and the digest and party draft
 
 | When | What | Where |
 |---|---|---|
-| T-72h | Reminder, pinging guild raid non-responders | Signup channel |
-| T-24h | Last reminder, and the DM to non-responders who allow DMs | Signup channel, DM |
+| T-24h | The reminder (the only one since row 62), and the DM to non-responders who allow DMs | Signup channel, DM |
 | T-12h | Digest and party draft (§1a); from here every seat and Standby change goes to leads straight away (§4) | Leads channel |
 | T-2h | Lock; the approved party post becomes the final roster (§1a) | Signup and leads channels |
 
@@ -162,7 +161,8 @@ Decided: the last reminder and DM go out at T-24h and the digest and party draft
 - `DEFAULT_TIMINGS.reminderHours` becomes `[72, 30]`. Schedules saved with `[72, 24]` move to
   `[72, 30]` in a one-time migration, not in the mapper; any other custom offsets stay as they
   are (Bloodfen). Row 49 moves the defaults to `[72, 24]` and a 12h digest; the same one-time
-  migration, rewritten, moves schedules still on `[72, 30]` or a 24h digest.
+  migration, rewritten, moves schedules still on `[72, 30]` or a 24h digest. Row 50 drops the
+  T-72h reminder: the default is `[24]`, and the migration moves `[72, 30]` and `[72, 24]` to `[24]`.
 
 ### 2. How late
 
@@ -275,7 +275,7 @@ Decided: a raid is either a **guild raid** (usually recurring, the guild's own n
 | Members | See it, can't sign up ("needs the Recruit rank") | Full signup |
 | Friends | Don't see it | Full signup |
 | Signup channel | The guild signup channel | A separate open-raid channel |
-| Reminders and DMs | T-72h ping and T-24h DM to non-responders | None. Nobody is expected; leaders can ping a role themselves |
+| Reminders and DMs | T-24h ping and DM to non-responders | None. Nobody is expected; leaders can ping a role themselves |
 | Absences | Cover it (absences plan) | Don't apply |
 | Seating, Standby order, parties, leads alerts | Same rules for both: comp draft, Standby ordered Raiders, Recruits, Flex Raiders, Members, Friends, T-24h party draft for leads | Same |
 
@@ -406,7 +406,7 @@ absences plan's.)
 - **J68 · An open raid for pugs.** Rook makes Saturday's Zul'Gurub with Open to pugs. It posts in
   the open-raid channel. Pip (Member), Bram (Flex Raider) and Kestrel (Friend, Discord only,
   who adds a character first) all press Accept and count as going; the comp draft seats them.
-  No T-72h ping and no DMs go out. Standby, if any, reads Raiders, Recruits, Flex Raiders,
+  No reminder ping and no DMs go out. Standby, if any, reads Raiders, Recruits, Flex Raiders,
   Members, Friends.
 - **J69 · Leads see seat and Standby changes after T-12h.** The digest is out for Wednesday's
   Molten Core. Within seconds of each, the leads channel shows "Kestrel signed up (Friend): Holy
@@ -484,6 +484,7 @@ calls. Dated rows are decided; "(proposed)" rows wait on their owner.
 | 59 | comp-solver entries gain an optional `slot`; every Paladin aura has `slot: 'aura'`. In a group's header, party buffs sharing a slot sit in one dashed box with "N of M": with one Paladin, "1 of 3" over Devotion, Retribution, and Concentration; with two, "2 of 3"; with three or more, plain icons, since all can run. Each aura's tooltip adds "One aura per Paladin, so 1 of these 3 can run." | TJ asked to show that one Paladin runs only one of the three auras, and how two or three Paladins look. `slot` matches the comp-rules plan's proposed field (its row 10) | TJ, 2026-11-30 |
 | 60 | The Tonight board drops its **Lock the roster** / **Unlock signups** button; **Approve and post** is its main action. Before approval a **saved, not posted** pill says every move is already stored and nothing reaches the signup channel until approval. No Save button: moves save as they're made. The coordinator still locks an approved raid at its lock time, and the assistant can still lock or unlock | TJ: "We can just use Approve and post"; leads wanted to save and review before a post, which the board already did without saying so | TJ, 2026-11-30 |
 | 61 | The Comp card shows "Comp · 26 / 40 seated", then a row per role with a target: seated against the target, a bar, and "+N waiting" (going signups in Unassigned who can fill it). Green at target, amber when Unassigned can fill it, red when it can't ("none waiting"). Split targets get Melee and Ranged rows, older combined ones a DPS row. Below, every class's icon with how many are seated (none dimmed), and Enchanting, Engineering, Alchemy, Herbalism, and Mining with how many seated have each, from `armory-guild-roster`'s professions matched by `characterId`. No Enchanter seated is a red warning, since nobody could disenchant; seated characters the roster has no data for are counted in a note. Replaces the role/size gap list from `comp-suggest`, which the page no longer reads | TJ found the old card "bare with little detail"; mocked up and approved 2026-11-30. Professions need no backend change: the armory already syncs them from Blizzard for the Professions page | TJ, 2026-11-30 |
+| 62 | Only one reminder, at T-24h, with the DM. The T-72h reminder is gone. New default `reminderHours` is `[24]`; officers can still add more per schedule on the Calendar page | TJ asked for just the 24-hour reminder | TJ, 2026-11-29 |
 
 ## Open questions
 
