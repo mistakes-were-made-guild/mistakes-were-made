@@ -13,6 +13,7 @@ const toSignup = (doc: Doc<'signups'>) => {
     updatedBy,
     queued,
     promotedAt,
+    rosterDrafted,
     rosterSpec,
     rosterRole,
     specUnseat,
@@ -29,6 +30,7 @@ const toSignup = (doc: Doc<'signups'>) => {
     updatedBy: updatedBy ?? null,
     queued: queued ?? false,
     promotedAt: promotedAt ?? null,
+    rosterDrafted: rosterDrafted ?? false,
   };
 };
 

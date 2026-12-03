@@ -355,6 +355,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           role: "tank" | "healer" | "melee" | "ranged";
           rolePicked?: boolean;
           roster: "pending" | "rostered" | "benched";
+          rosterDrafted?: boolean;
           rosterRole?: "tank" | "healer" | "melee" | "ranged" | null;
           rosterSpec?: string | null;
           signedUpAt: number;
@@ -411,6 +412,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             role?: "tank" | "healer" | "melee" | "ranged";
             rolePicked?: boolean;
             roster?: "pending" | "rostered" | "benched";
+            rosterDrafted?: boolean;
             rosterRole?: "tank" | "healer" | "melee" | "ranged" | null;
             rosterSpec?: string | null;
             signedUpAt?: number;

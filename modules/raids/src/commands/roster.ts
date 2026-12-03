@@ -210,6 +210,15 @@ export const rosterApprove = command({
   },
 });
 
+/**
+ * Whether `roster-draft` writes this seat: a new seat or group, or a leader's Generate groups
+ * making a drafted seat theirs. The bot's draft never re-marks a seat a leader placed.
+ */
+function needsSeat(s: Signup, group: number, drafted: boolean): boolean {
+  if (s.roster !== 'rostered' || s.group !== group) return true;
+  return !drafted && s.rosterDrafted === true;
+}
+
 export const rosterDraft = command({
   name: 'roster-draft',
   description:
@@ -237,14 +246,18 @@ export const rosterDraft = command({
 
     const at = now();
     const by = caller.memberId ?? caller.discordId ?? null;
+    // The coordinator's party draft (system) is a suggestion, a leader's Generate groups a
+    // decision (#416).
+    const drafted = caller.surface === 'system';
     let placed = 0;
     for (const s of selected) {
       // No group means groupDraft kept a leader's out-of-range group or ran out of seats: leave it.
       const group = groupBySignup.get(s.id);
-      if (group === undefined || (s.roster === 'rostered' && s.group === group)) continue;
+      if (group === undefined || !needsSeat(s, group, drafted)) continue;
       await deps.raids.updateSignup(guildId, s.id, {
         roster: 'rostered',
         group,
+        rosterDrafted: drafted,
         updatedAt: at,
         updatedBy: by,
       });
@@ -280,6 +293,7 @@ export const rosterBench = command({
     const updated = await deps.raids.updateSignup(guildId, signupId, {
       roster: 'benched',
       group: null,
+      rosterDrafted: false,
       updatedAt: now(),
       updatedBy: caller.memberId ?? caller.discordId ?? null,
     });
@@ -301,6 +315,7 @@ async function unassign(
   const updated = await deps.raids.updateSignup(guildId, signup.id, {
     roster: 'pending',
     group: null,
+    rosterDrafted: false,
     updatedAt: at,
     updatedBy: by,
   });
@@ -359,6 +374,7 @@ export const rosterMove = command({
     const updated = await deps.raids.updateSignup(guildId, signupId, {
       roster: 'rostered',
       group,
+      rosterDrafted: false,
       updatedAt: now(),
       updatedBy: caller.memberId ?? caller.discordId ?? null,
     });
