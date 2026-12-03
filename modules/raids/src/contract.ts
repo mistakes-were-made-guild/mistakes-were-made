@@ -38,6 +38,7 @@ export {
   resolveGuildClock,
 } from './domain/clock';
 export {
+  asRostered,
   competingGoingSignups,
   describeOverSizeGroups,
   hasRosterDecision,
@@ -47,7 +48,10 @@ export {
   overSizeGroups,
   PARTY_SIZE,
   RANK_PRIORITY,
+  rosterChanged,
   rosteredSignups,
+  rosterRoleOf,
+  rosterSpecOf,
   solveEventComp,
 } from './domain/comp';
 export {
@@ -227,6 +231,13 @@ export interface Signup {
   roster: RosterState;
   /** Raid group 1–8 when rostered, otherwise null. */
   group: number | null;
+  /**
+   * A leader's spec for this raid's roster only (`roster-spec`, #411); null or absent plays the
+   * signup's own `spec`. `spec` and `role` always stay what the player signed up as.
+   */
+  rosterSpec?: string | null;
+  /** The role `rosterSpec` plays; null or absent plays the signup's own `role`. */
+  rosterRole?: Role | null;
   /** Legacy queue flag (kept for stored rows; new signups always write false). */
   queued: boolean;
   /** Legacy queue promotion timestamp (kept for stored rows; new signups always write null). */
@@ -491,6 +502,7 @@ export const RAIDS_COMMANDS = [
   'roster-draft',
   'roster-bench',
   'roster-move',
+  'roster-spec',
   'roster-remove',
   'comp-suggest',
   'raid-export-check',
