@@ -8,9 +8,10 @@ import { command } from '../store';
 import {
   eventSizeSchema,
   instanceForKind,
-  kindRules,
+  kindRulesOrRaidType,
   kindSchema,
   notesSchema,
+  resolveRaidTypeId,
   scheduleNotFound,
   sizeForKind,
   targetsTooBig,
@@ -65,6 +66,8 @@ const scheduleFields = {
   lootMethodId: z.string().min(1).nullable(),
   /** Default notes: each raid copies them when it is created; edit one raid with raid-update. */
   notes: notesSchema,
+  /** A raid type (#418) from raid-type-list, filling instance and size from it. */
+  raidTypeId: z.string().min(1).optional(),
 };
 
 const digestBeforeLock = (digestHours: number, lockHours: number) =>
@@ -102,10 +105,11 @@ export const scheduleCreate = command({
   description:
     'Create a recurring raid night, e.g. Molten Core every Monday and Wednesday at 20:00 Chicago ' +
     'time, or a weekly dungeon, battleground, or other event with kind (default raid; other may ' +
-    'leave out size and instance). startDate defaults to today; endDate (inclusive) defaults to ' +
-    'none, so the series runs indefinitely until schedule-update gives it one. notes (what to ' +
-    'bring, when to be on) are copied to each raid. Events are created ahead of time by ' +
-    'schedule-materialize.',
+    'leave out size and instance). raidTypeId (#418) picks a raid type from raid-type-list and ' +
+    'fills instance and size from it, overriding either given. startDate defaults to today; ' +
+    'endDate (inclusive) defaults to none, so the series runs indefinitely until schedule-update ' +
+    'gives it one. notes (what to bring, when to be on) are copied to each raid. Events are ' +
+    'created ahead of time by schedule-materialize.',
   tier: 'leader',
   mutation: true,
   input: z
@@ -126,22 +130,29 @@ export const scheduleCreate = command({
       lootMethodId: scheduleFields.lootMethodId.default(null),
       notes: scheduleFields.notes.default(null),
     })
-    .superRefine(kindRules),
-  handler: async (input, { guildId, deps, now }) => {
+    .superRefine(kindRulesOrRaidType),
+  handler: async ({ raidTypeId, ...input }, { guildId, deps, now }) => {
+    const resolved = await resolveRaidTypeId(deps, guildId, raidTypeId);
+    if (resolved.error) return resolved.error;
+    const { raidType } = resolved;
+    const instance = raidType ? raidType.name : input.instance;
+    const size = raidType ? raidType.size : input.size;
     const startDate = input.startDate ?? localDateOf(now(), input.timeZone);
     const invalid =
-      sizeForKind(input.kind, input.size) ??
-      targetsTooBig(input.size, input.roleTargets) ??
+      sizeForKind(input.kind, size) ??
+      instanceForKind(input.kind, instance) ??
+      targetsTooBig(size, input.roleTargets) ??
       digestBeforeLock(input.digestHours, input.lockHours) ??
       checkDateRange(startDate, input.endDate);
     if (invalid) return invalid;
     const schedule = await deps.raids.insertSchedule({
       guildId,
       name: input.name,
-      instance: input.instance,
+      instance,
       kind: input.kind,
       access: input.access,
-      size: input.size,
+      size,
+      raidTypeId: raidType?.id ?? null,
       recurrence: {
         weekdays: input.weekdays,
         time: input.time,
@@ -213,13 +224,44 @@ function buildSchedulePatch(
   };
 }
 
+/** What's wrong with a merged schedule update, if anything (kind/size/instance/targets/timings/dates). */
+function invalidScheduleUpdate(
+  current: Schedule,
+  input: {
+    roleTargets?: Schedule['roleTargets'];
+    digestHours?: number;
+    lockHours?: number;
+    startDate?: string;
+  },
+  kind: Schedule['kind'],
+  size: number | null,
+  instance: string,
+  endDate: string | null,
+) {
+  return (
+    sizeForKind(kind, size) ??
+    instanceForKind(kind, instance) ??
+    targetsTooBig(
+      size,
+      input.roleTargets === undefined ? current.roleTargets : input.roleTargets,
+    ) ??
+    digestBeforeLock(
+      input.digestHours ?? current.timings.digestHours,
+      input.lockHours ?? current.timings.lockHours,
+    ) ??
+    checkDateRange(input.startDate ?? current.recurrence.startDate, endDate)
+  );
+}
+
 export const scheduleUpdate = command({
   name: 'schedule-update',
   description:
     'Change a schedule (time, days, kind, size, timings, comp targets, default notes) or pause it ' +
-    'with active: false. startDate moves when the series begins; endDate (inclusive) stops it ' +
-    'making new raids after that date, or send null to make it run indefinitely again. Raids ' +
-    'already created keep their time, size, comp, and notes; use raid-update for those.',
+    'with active: false. raidTypeId (#418) picks a raid type from raid-type-list and fills ' +
+    'instance and size from it, overriding either given. startDate moves when the series begins; ' +
+    'endDate (inclusive) stops it making new raids after that date, or send null to make it run ' +
+    'indefinitely again. Raids already created keep their time, size, comp, and notes; use ' +
+    'raid-update for those.',
   tier: 'leader',
   mutation: true,
   input: z.object({
@@ -227,29 +269,34 @@ export const scheduleUpdate = command({
     ...z.object(scheduleFields).partial().shape,
     active: z.boolean().optional(),
   }),
-  handler: async ({ scheduleId, ...input }, { guildId, deps }) => {
+  handler: async ({ scheduleId, raidTypeId, ...input }, { guildId, deps }) => {
     const current = await deps.raids.getSchedule(guildId, scheduleId);
     if (!current) return scheduleNotFound();
+    const resolved = await resolveRaidTypeId(deps, guildId, raidTypeId);
+    if (resolved.error) return resolved.error;
+    const { raidType } = resolved;
+    const instance = raidType ? raidType.name : input.instance;
+    const size = raidType ? raidType.size : input.size === undefined ? current.size : input.size;
     // The merged schedule must still make sense: null size means open, so it isn't `??`.
     const kind = input.kind ?? current.kind;
-    const size = input.size === undefined ? current.size : input.size;
     const endDate =
       input.endDate === undefined ? (current.recurrence.endDate ?? null) : input.endDate;
-    const invalid =
-      sizeForKind(kind, size) ??
-      instanceForKind(kind, input.instance ?? current.instance) ??
-      targetsTooBig(
-        size,
-        input.roleTargets === undefined ? current.roleTargets : input.roleTargets,
-      ) ??
-      digestBeforeLock(
-        input.digestHours ?? current.timings.digestHours,
-        input.lockHours ?? current.timings.lockHours,
-      ) ??
-      checkDateRange(input.startDate ?? current.recurrence.startDate, endDate);
+    const invalid = invalidScheduleUpdate(
+      current,
+      input,
+      kind,
+      size,
+      instance ?? current.instance,
+      endDate,
+    );
     if (invalid) return invalid;
 
-    const patch = buildSchedulePatch(current, input);
+    const patch = buildSchedulePatch(current, {
+      ...input,
+      ...(raidType
+        ? { instance: raidType.name, size: raidType.size, raidTypeId: raidType.id }
+        : {}),
+    });
     const updated = await deps.raids.updateSchedule(guildId, scheduleId, patch);
     return success(updated, {
       reasoning: `${updated.name} is now version ${updated.configVersion}`,
@@ -277,6 +324,9 @@ export const scheduleList = command({
     );
   },
 });
+
+/** A schedule's raid type (#418) for a materialized event; absent on older rows reads as null. */
+const raidTypeIdOf = (schedule: Schedule): string | null => schedule.raidTypeId ?? null;
 
 export const scheduleMaterialize = command({
   name: 'schedule-materialize',
@@ -316,6 +366,7 @@ export const scheduleMaterialize = command({
             kind: schedule.kind,
             access: accessOf(schedule),
             size: schedule.size,
+            raidTypeId: raidTypeIdOf(schedule),
             startsAt,
             durationMinutes: schedule.durationMinutes,
             status: 'open',
