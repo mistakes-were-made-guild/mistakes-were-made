@@ -10,7 +10,12 @@ import {
 import luaMade from '@vintage/bridge-format/fixtures/lua-made.json';
 import type { CoordinatorAction } from '@vintage/coordinator/contract';
 import { buttonLabels, messageText } from '@vintage/coordinator/testing';
-import { type Interaction, InteractionType, ScheduledEventStatus } from '@vintage/discord-kit';
+import {
+  type Interaction,
+  InteractionType,
+  type MessageData,
+  ScheduledEventStatus,
+} from '@vintage/discord-kit';
 import type { Caller } from '@vintage/guild-kit';
 import type { Progress } from '@vintage/progress/contract';
 import type { ExportCheck, RaidEvent, Schedule, Signup } from '@vintage/raids/contract';
@@ -2177,20 +2182,31 @@ describe('JTBD: raid night', () => {
     expect(latest.message.embeds![0]!.description).toContain('1/40 going');
 
     // My signups answers privately, in each member's own terms.
+    // Each raid's top line is the answer (bold, with its status icon), the instance linked to
+    // its card, and their character; the time and the event's title are under it.
     const reply = async (who: Caller) => {
       const r = (await g.host.weekUi(who.discordId!)) as {
-        data?: { content?: string; flags?: number };
+        data?: MessageData & { flags?: number };
       };
       expect(r.data?.flags).toBe(64); // only they see it
-      return (r.data?.content ?? '').split('\n');
+      expect(r.data?.embeds?.[0]?.title).toBe('Your upcoming signups');
+      return (r.data?.embeds?.[0]?.description ?? '').split('\n\n');
     };
+    const card = String.raw`\[Molten Core\]\(https:\/\/discord\.com\/channels\/\S+\)`;
     const aeryn = await reply(g.aeryn);
-    expect(aeryn[0]).toBe('**Your upcoming signups**');
-    expect(aeryn[1]).toMatch(/Molten Core · Going · \S+$/);
-    expect(aeryn[2]).toMatch(/Molten Core · \[Not answered\]\(https:\/\/discord\.com\/channels\//);
+    expect(aeryn[0]).toMatch(
+      new RegExp(
+        String.raw`^<:status_going:\d+> \*\*Going\*\* · ${card} · \S+\n<t:\d+:F> · Raid night$`,
+      ),
+    );
+    expect(aeryn[1]).toMatch(
+      new RegExp(
+        String.raw`^<:status_queued:\d+> \*\*Not answered\*\* · ${card}\n<t:\d+:F> · Raid night$`,
+      ),
+    );
     const cade = await reply(g.cade);
-    expect(cade[1]).toMatch(/· \[Not answered\]/);
-    expect(cade[2]).toMatch(/Molten Core · Absent$/);
+    expect(cade[0]).toMatch(/\*\*Not answered\*\*/);
+    expect(cade[1]).toMatch(new RegExp(String.raw`^<:status_out:\d+> \*\*Absent\*\* · ${card}\n`));
   });
 
   it('J82 · Tentative signups confirm by DM once the leads have the party draft', async () => {

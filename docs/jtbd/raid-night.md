@@ -533,8 +533,11 @@ own answers.
   signup buttons. It's edited in place when a signup changes, moved back below each new signup
   card the bot posts, and posted again if someone deletes it.
 - [x] **My signups** on the post replies only to the member who pressed it. It lists the same
-  raids as the post with their answer and character, "Absent" where an absence covers the raid, and a link to the
-  card where they haven't answered. It runs `raid-list` as that member and changes nothing.
+  raids as the post. Each raid's top line is their answer in bold with the signup card's status
+  icon ("Absent" where an absence covers the raid, "Not answered" otherwise), the instance
+  linked to its signup card, and their character. The line below has the time and the event's
+  own title ("Raid night", "Dungeon · Cathedral run"); an event with no instance puts its title
+  on top instead (TJ, 2026-12-05). It's an embed, so a month of raids fits. It runs `raid-list` as that member and changes nothing.
 
 ### J85 · Give a recurring schedule an end date, then reopen it
 **When** a raid night should stop recurring after a known date, **I (leader) want** to give the
