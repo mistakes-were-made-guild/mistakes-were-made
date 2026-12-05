@@ -29,6 +29,7 @@ export interface RaidsStore {
     scheduleId: string,
     patch: Partial<Omit<Schedule, 'id' | 'guildId'>>,
   ): Promise<Schedule>;
+  deleteSchedule(guildId: string, scheduleId: string): Promise<void>;
 
   /** Sorted by start time. `from` is inclusive, `to` exclusive. */
   listEvents(
@@ -43,6 +44,7 @@ export interface RaidsStore {
     eventId: string,
     patch: Partial<Omit<RaidEvent, 'id' | 'guildId'>>,
   ): Promise<RaidEvent>;
+  deleteEvent(guildId: string, eventId: string): Promise<void>;
 
   /** Sorted by first signup time. */
   listSignups(guildId: string, eventId: string): Promise<Signup[]>;

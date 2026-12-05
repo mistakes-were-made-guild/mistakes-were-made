@@ -94,6 +94,10 @@ export function createMemoryRaidsStore(): RaidsStore & {
       schedules.set(scheduleId, updated);
       return updated;
     },
+    async deleteSchedule(guildId, scheduleId) {
+      must(inGuild(schedules.get(scheduleId), guildId), 'schedule');
+      schedules.delete(scheduleId);
+    },
 
     async listEvents(guildId, filter = {}) {
       return [...events.values()]
@@ -145,6 +149,9 @@ export function createMemoryRaidsStore(): RaidsStore & {
       const updated = { ...must(inGuild(events.get(eventId), guildId), 'raid'), ...patch };
       events.set(eventId, updated);
       return updated;
+    },
+    async deleteEvent(guildId, eventId) {
+      if (inGuild(events.get(eventId), guildId)) events.delete(eventId);
     },
 
     async listSignups(guildId, eventId) {

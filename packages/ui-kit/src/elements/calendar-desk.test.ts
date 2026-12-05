@@ -317,6 +317,75 @@ describe('vintage-calendar-desk actions', () => {
     expect(client.run).toHaveBeenCalledTimes(1);
   });
 
+  it('previews a schedule delete, then deletes with the token', async () => {
+    const client = useClient((_name, _input, token) =>
+      token
+        ? { success: true, data: { deleted: { name: 'Raid night' }, cancelled: 2 } }
+        : { success: true, data: { preview: { raids: 2 }, confirmToken: 't1' } },
+    );
+    const el = await desk();
+    const changed = vi.fn();
+    el.addEventListener('calendar-changed', changed);
+    button(el, 'Delete')?.click();
+    await vi.waitFor(() => expect($(el, '.confirm')).toBeTruthy());
+    expect(text($(el, '.confirm'))).toContain('2 upcoming raids will be cancelled');
+    await settle();
+    expect(el.shadowRoot?.activeElement?.textContent?.trim()).toBe('Delete the recurring event');
+    expect(changed).not.toHaveBeenCalled();
+    button(el, 'Delete the recurring event')?.click();
+    await vi.waitFor(() => expect(changed).toHaveBeenCalled());
+    expect(client.run).toHaveBeenLastCalledWith(
+      'schedule-delete',
+      { scheduleId: 's1', deletePastRaids: false },
+      { confirmToken: 't1' },
+    );
+    await settle();
+    expect(text($(el, '.status'))).toBe('Deleted Raid night');
+  });
+
+  it('offers to also delete past raids, and reports how many it deleted', async () => {
+    const client = useClient((_name, _input, token) =>
+      token
+        ? {
+            success: true,
+            data: { deleted: { name: 'Raid night' }, cancelled: 1, deletedPastRaids: 3 },
+          }
+        : { success: true, data: { preview: { raids: 1, pastRaids: 3 }, confirmToken: 't1' } },
+    );
+    const el = await desk();
+    button(el, 'Delete')?.click();
+    await vi.waitFor(() => expect($(el, '.confirm')).toBeTruthy());
+    expect(text($(el, '.confirm'))).toContain('It has 3 past raids, kept for history');
+    const checkbox = $<HTMLInputElement>(el, '.past-raids-toggle input');
+    expect(checkbox).toBeTruthy();
+    checkbox.click();
+    await settle();
+    expect(text($(el, '.confirm'))).toContain('3 past raids will be deleted too');
+    button(el, 'Delete the recurring event')?.click();
+    await vi.waitFor(() => expect(text($(el, '.status'))).toContain('Deleted'));
+    expect(client.run).toHaveBeenLastCalledWith(
+      'schedule-delete',
+      { scheduleId: 's1', deletePastRaids: true },
+      { confirmToken: 't1' },
+    );
+    expect(text($(el, '.status'))).toBe('Deleted Raid night and 3 past raids');
+  });
+
+  it('keeps the schedule when the officer backs out', async () => {
+    const client = useClient(() => ({
+      success: true,
+      data: { preview: { raids: 0 }, confirmToken: 't' },
+    }));
+    const el = await desk();
+    await el.deleteSchedule('s1');
+    await settle();
+    expect(text($(el, '.confirm'))).toContain('It has no upcoming raids');
+    button(el, 'Keep it')?.click();
+    await settle();
+    expect($(el, '.confirm')).toBeNull();
+    expect(client.run).toHaveBeenCalledTimes(1);
+  });
+
   it('creates raids now and says how many', async () => {
     useClient(() => ({ success: true, data: { created: [{}, {}] } }));
     const el = await desk();

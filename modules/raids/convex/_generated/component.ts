@@ -145,6 +145,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         any,
         Name
       >;
+      remove: FunctionReference<
+        "mutation",
+        "internal",
+        { eventId: string; guildId: string },
+        any,
+        Name
+      >;
       update: FunctionReference<
         "mutation",
         "internal",
@@ -311,6 +318,8 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           notes?: string | null;
           raidTypeId?: string | null;
           recurrence: {
+            endDate?: string | null;
+            startDate?: string | null;
             time: string;
             timeZone: string;
             weekdays: Array<
@@ -339,6 +348,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         any,
         Name
       >;
+      remove: FunctionReference<
+        "mutation",
+        "internal",
+        { guildId: string; scheduleId: string },
+        any,
+        Name
+      >;
       update: FunctionReference<
         "mutation",
         "internal",
@@ -356,6 +372,8 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             notes?: string | null;
             raidTypeId?: string | null;
             recurrence?: {
+              endDate?: string | null;
+              startDate?: string | null;
               time: string;
               timeZone: string;
               weekdays: Array<
