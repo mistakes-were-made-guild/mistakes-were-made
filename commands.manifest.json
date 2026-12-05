@@ -6020,7 +6020,7 @@
     },
     {
       "name": "schedule-delete",
-      "description": "Delete a recurring schedule. Shows a preview first; confirm to delete. Cancels its upcoming open or locked raids (signups stay for history), and removes the ones not yet posted to Discord that have no signups and no edits; past raids stay on the calendar, and schedule-materialize stops creating new ones. Set deletePastRaids to also delete the past raids themselves (and their signups) instead of keeping them for history. Use schedule-update with active: false or an endDate instead to stop it without losing the schedule.",
+      "description": "Delete a recurring schedule. Shows a preview first; confirm to delete. Cancels its upcoming open or locked raids (signups stay for history), and removes the ones not yet posted to Discord that have no signups and no edits; past raids stay on the calendar, and schedule-materialize stops creating new ones. Set deletePastRaids to also delete the past raids themselves (and their signups) instead of keeping them for history. Use schedule-update with an endDate instead to stop it without losing the schedule.",
       "tier": "leader",
       "mutation": true,
       "destructive": true,
@@ -6044,24 +6044,19 @@
     },
     {
       "name": "schedule-list",
-      "description": "List raid schedules (active ones unless includeInactive), each with its nextStartsAt occurrence.",
+      "description": "List raid schedules, each with its nextStartsAt occurrence (null once its endDate has passed).",
       "tier": "member",
       "mutation": false,
       "destructive": false,
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
-        "properties": {
-          "includeInactive": {
-            "default": false,
-            "type": "boolean"
-          }
-        }
+        "properties": {}
       }
     },
     {
       "name": "schedule-materialize",
-      "description": "Create the raid events each active schedule needs over the next 90 days, so they show on the calendar; the coordinator posts each to Discord only leadDays before it starts. Safe to run repeatedly: a night that already has one of the schedule’s raids, even a cancelled or rescheduled one, is passed over.",
+      "description": "Create the raid events each schedule needs over the next 90 days, so they show on the calendar; the coordinator posts each to Discord only leadDays before it starts. Safe to run repeatedly: a night that already has one of the schedule’s raids, even a cancelled or rescheduled one, is passed over.",
       "tier": "leader",
       "mutation": true,
       "destructive": false,
@@ -6078,7 +6073,7 @@
     },
     {
       "name": "schedule-update",
-      "description": "Change a schedule (time, days, kind, size, timings, comp targets, default notes) or pause it with active: false. raidTypeId (#418) picks a raid type from raid-type-list and fills instance and size from it, overriding either given; parts sets several raids each night instead, and a raid type, instance, or size by hand drops them. startDate moves when the series begins; endDate (inclusive) stops it making new raids after that date, or send null to make it run indefinitely again. Raids not yet posted to Discord (more than the old leadDays ahead) are made again from the new schedule, unless they have signups or a leader edited them; raids already posted keep their time, size, comp, and notes; use raid-update for those.",
+      "description": "Change a schedule (time, days, kind, size, timings, comp targets, default notes). raidTypeId (#418) picks a raid type from raid-type-list and fills instance and size from it, overriding either given; parts sets several raids each night instead, and a raid type, instance, or size by hand drops them. startDate moves when the series begins; endDate (inclusive) stops it making new raids after that date, or send null to make it run indefinitely again. Raids not yet posted to Discord (more than the old leadDays ahead) are made again from the new schedule, unless they have signups or a leader edited them; raids already posted keep their time, size, comp, and notes; use raid-update for those. A new startDate or endDate that leaves open or locked raids outside the dates (posted, signed up for, or edited) is refused with RAIDS_OUTSIDE_DATES naming them, unless cancelOutside is true, which cancels them (signups stay for history).",
       "tier": "leader",
       "mutation": true,
       "destructive": false,
@@ -6320,7 +6315,7 @@
               ]
             }
           },
-          "active": {
+          "cancelOutside": {
             "type": "boolean"
           }
         },
