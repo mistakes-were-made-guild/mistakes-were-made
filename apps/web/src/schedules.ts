@@ -64,8 +64,8 @@ export function describeNights(
 }
 
 const timingsSentence = (t: ScheduleTimings) =>
-  `signups post ${t.leadDays} day${t.leadDays === 1 ? '' : 's'} ahead and lock ` +
-  `${t.lockHours} hour${t.lockHours === 1 ? '' : 's'} before the pull` +
+  `signups post ${t.leadDays} day${t.leadDays === 1 ? '' : 's'} ahead and stay open until ` +
+  'leaders set the roster' +
   (t.reminderHours.length > 0
     ? `; anyone who hasn’t answered is reminded at ${t.reminderHours.map((h) => `${h}h`).join(' and ')}`
     : '');
@@ -73,7 +73,7 @@ const timingsSentence = (t: ScheduleTimings) =>
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
- * When signups post, lock, and remind, from the timings of the schedules still running. Schedules that share
+ * When signups post and remind, from the timings of the schedules still running. Schedules that share
  * timings share a sentence; with none, the timings one-off raids use.
  */
 export function describeTimings(schedules: readonly Schedule[], now: number): string {
@@ -96,9 +96,9 @@ export function describeTimings(schedules: readonly Schedule[], now: number): st
 }
 
 /**
- * The note after the next raid's time: "signups lock Sat 6:00 PM EST" (`raid-list`'s
- * `locksAt`), "signups close any minute" once that's passed but Random hasn't locked yet, and
- * "locked · roster posted" after. Empty without a lock time (an older server).
+ * The note after the next raid's time: "sign up by Sat 6:00 PM EST" (`raid-list`'s `locksAt`,
+ * when the roster is due), "locked · roster posted" once a leader approves it, and nothing once
+ * the roster is due but not set yet, or without a due time (an older server).
  */
 export function lockLabel(
   status: string,
@@ -107,8 +107,7 @@ export function lockLabel(
   timeZone?: string,
 ): string {
   if (status === 'locked') return 'locked · roster posted';
-  if (locksAt === undefined) return '';
-  if (now >= locksAt) return 'signups close any minute';
+  if (locksAt === undefined || now >= locksAt) return '';
   const zone = timeZone ? { timeZone } : {};
   const at = new Date(locksAt);
   const day = at.toLocaleDateString(undefined, { weekday: 'short', ...zone });
@@ -118,5 +117,5 @@ export function lockLabel(
     timeZoneName: 'short',
     ...zone,
   });
-  return `signups lock ${day} ${time}`;
+  return `sign up by ${day} ${time}`;
 }

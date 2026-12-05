@@ -81,7 +81,7 @@ interface RaidRow {
   event: RaidEvent;
   counts: Record<SignupStatus, number>;
   myStatus: SignupStatus | null;
-  /** When signups lock (absent from a server older than the field). */
+  /** When the roster is due (absent from a server older than the field). */
   locksAt?: number;
   /** Whether Vintage has posted its signup on Discord (absent from a server older than the field). */
   posted?: boolean;

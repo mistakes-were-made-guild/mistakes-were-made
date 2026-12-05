@@ -676,7 +676,7 @@ export class VintageSignupCard extends FASTElement {
   @attr eyebrow = 'Next up';
   /** ISO 8601 or epoch-ms start time; shown in the viewer's time zone. */
   @attr({ attribute: 'starts-at' }) startsAt = '';
-  /** Shown after the time, e.g. "signups lock Sat 6:00 PM". */
+  /** Shown after the time, e.g. "sign up by Sat 6:00 PM". */
   @attr({ attribute: 'lock-label' }) lockLabel = '';
   /**
    * The member's place in line when they're going but the raid is full (`signup-list`'s

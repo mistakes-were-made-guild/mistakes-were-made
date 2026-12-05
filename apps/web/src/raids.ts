@@ -11,7 +11,7 @@ export interface RaidGet {
   event: RaidEvent;
   counts: RaidRosterCounts;
   mine: Signup | null;
-  /** When Random locks signups, epoch ms; absent from a server older than #192. */
+  /** When the roster is due, epoch ms; absent from a server older than #192. */
   locksAt?: number;
 }
 
@@ -84,7 +84,7 @@ export function signupCounts(
 export const kindLabel = (event: RaidEvent) => KIND_LABELS[kindOf(event)];
 
 /**
- * "Wed, Nov 4, 8:00 PM EST · Molten Core · 40 players · signups lock Tue 8:00 PM EST", in the
+ * "Wed, Nov 4, 8:00 PM EST · Molten Core · 40 players · sign up by Tue 8:00 PM EST", in the
  * member's zone. `lock` is `lockLabel`'s line; without one the status says it.
  */
 export function raidFacts(event: RaidEvent, timeZone?: string, lock = ''): string {

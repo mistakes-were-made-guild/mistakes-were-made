@@ -3,6 +3,7 @@ import { error, success, tierAllows } from '@vintage/guild-kit';
 import { z } from 'zod';
 import {
   accessOf,
+  kindOf,
   normalizeShortCode,
   onDiscord,
   RAID_ACCESS,
@@ -242,6 +243,18 @@ function partsUpdatePatch(
 }
 
 /**
+ * A raid that moves needs its roster approved again (TJ, 2026-12-05): it opens for signups right
+ * away and its approval is cleared. Seats and groups stay as the leaders' starting point, and
+ * approving again locks it.
+ */
+function reopenPatch(event: RaidEvent, startsAt: number | undefined): Partial<RaidEvent> {
+  const moved = startsAt !== undefined && startsAt !== event.startsAt;
+  if (!moved || kindOf(event) !== 'raid') return {};
+  if (event.status !== 'locked' && event.rosterApprovedAt === null) return {};
+  return { status: 'open', rosterApprovedAt: null, rosterApprovedBy: null };
+}
+
+/**
  * Why raid-update can't change this raid: it's finished, the new time has passed, or new raids
  * for the night come after its roster was approved and posted.
  */
@@ -281,7 +294,8 @@ export const raidUpdate = command({
     'raid-create) changes the raids the night runs back to back, and its split; refused once the ' +
     'roster is approved and posted. A raid type, instance, or size by hand drops the parts. Give ' +
     'at least one. Allowed while open or locked, including after start; completed and cancelled ' +
-    'raids refuse. Signups and approved seats are kept.',
+    'raids refuse. Signups and seats are kept. Moving a raid with an approved roster opens it ' +
+    'for signups and clears the approval, so a leader approves it again.',
   tier: 'leader',
   mutation: true,
   input: z
@@ -341,8 +355,10 @@ export const raidUpdate = command({
     const at = now();
     const by = caller.memberId ?? caller.discordId ?? null;
     const handTyped = raidType !== null || input.instance !== undefined || input.size !== undefined;
+    const reopen = reopenPatch(event, startsAt);
     const updated = await deps.raids.updateEvent(guildId, eventId, {
       ...raidUpdatePatch({ ...input, instance, size }),
+      ...reopen,
       ...raidTypeUpdatePatch(raidType, at, by),
       ...partsUpdatePatch(event, night, handTyped, at, by),
       updatedAt: at,
@@ -361,7 +377,11 @@ export const raidUpdate = command({
     const reasoning = night
       ? `${updated.name} now runs ${night.instance} (${sizeLabel(event.kind, night.size)}); signups kept`
       : raidUpdateReasoningWithType(event, updated, raidType, input);
-    return success(updated, { reasoning });
+    return success(updated, {
+      reasoning: reopen.status
+        ? `${reasoning}; signups open again and the roster needs approving again`
+        : reasoning,
+    });
   },
 });
 
@@ -592,7 +612,7 @@ export const raidComplete = command({
 export const raidGet = command({
   name: 'raid-get',
   description:
-    'One raid (by eventId or case-insensitive shortCode) with signup counts, when signups lock, ' +
+    'One raid (by eventId or case-insensitive shortCode) with signup counts, when the roster is due (locksAt), ' +
     'and your own signup. Recruits and up see the full signup list; Friends see open raids only.',
   tier: 'friend',
   input: z
@@ -639,7 +659,7 @@ export const raidList = command({
   name: 'raid-list',
   description:
     'Raids in a time window, soonest first, with signup counts, your own answer (and the ' +
-    'character and late minutes), whether an absence of yours covers it, when signups lock, ' +
+    'character and late minutes), whether an absence of yours covers it, when the roster is due (locksAt), ' +
     'and whether its signup is posted on Discord (posted, postsAt: a recurring raid leadDays ' +
     'before it starts, a one-off at once with postsAt null). Defaults to open and locked raids in the next 14 days. Friends see open raids only.',
   tier: 'friend',
