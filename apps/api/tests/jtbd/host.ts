@@ -716,9 +716,11 @@ export function createHost(start = Date.UTC(2026, 9, 26, 16)) {
         ...interaction,
       } as Interaction,
       {
-        ...eventPorts,
-        run: (caller, name, input, confirmToken) =>
-          registry.execute({ name, input, caller, confirmToken }, deps),
+        discordGuildId: DISCORD_GUILD,
+        guildId: GUILD,
+        memberByDiscordId,
+        siteUrl: SITE_URL,
+        run: (caller, name, input) => registry.execute({ name, input, caller }, deps),
       },
     );
 

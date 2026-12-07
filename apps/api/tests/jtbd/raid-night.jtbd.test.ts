@@ -10,12 +10,7 @@ import {
 import luaMade from '@vintage/bridge-format/fixtures/lua-made.json';
 import type { CoordinatorAction } from '@vintage/coordinator/contract';
 import { buttonLabels, messageText } from '@vintage/coordinator/testing';
-import {
-  type Interaction,
-  InteractionType,
-  type MessageData,
-  ScheduledEventStatus,
-} from '@vintage/discord-kit';
+import { type MessageData, ScheduledEventStatus } from '@vintage/discord-kit';
 import type { Caller } from '@vintage/guild-kit';
 import type { Progress } from '@vintage/progress/contract';
 import type { ExportCheck, RaidEvent, Schedule, Signup } from '@vintage/raids/contract';
@@ -2096,46 +2091,29 @@ describe('JTBD: raid night', () => {
     expect(finalPost?.message.embeds?.[0]?.description).toContain(`· ${masked}`);
   });
 
-  it('J75 · a leader moves or cancels an event from its signup card', async () => {
+  it('J75 · a leader manages an event from its website workspace link', async () => {
     const { wed, thu } = await scheduleRaidNights(g);
     const text = (r: unknown) => (r as { data?: { content?: string } }).data?.content ?? '';
+    const json = (r: unknown) => JSON.stringify((r as { data?: unknown }).data ?? {});
     const click = (who: Caller, customId: string) =>
       g.host.manageUi(who.discordId!, { data: { custom_id: customId, component_type: 2 } });
 
     // A raider can press Manage but gets a private "ask a raid leader"; nothing changes.
     expect(text(await click(g.aeryn, `manage:${wed.id}`))).toMatch(/needs the Raid Leader rank/);
 
-    // The leader moves Wednesday an hour later with the form's pickers.
+    // The leader gets a direct link to the event's unique management page.
     const menu = await click(g.rook, `manage:${wed.id}`);
-    expect(text(menu)).toContain('What do you want to change?');
-    const form = await click(g.rook, `manage:move:${wed.id}`);
-    const date = JSON.stringify(form).match(/"value":"(\d{4}-\d{2}-\d{2})","default":true/)![1];
-    const moved = await g.host.manageUi(g.rook.discordId!, {
-      type: InteractionType.MODAL_SUBMIT,
-      data: {
-        custom_id: `manage:when:${wed.id}`,
-        components: [
-          { type: 18, component: { type: 3, custom_id: 'date', values: [date] } },
-          { type: 18, component: { type: 3, custom_id: 'time', values: ['21:00'] } },
-        ],
-      },
-    } as Partial<Interaction>);
-    expect(text(moved)).toMatch(/^Moved \*\*Raid night\*\*/);
+    expect(text(menu)).toContain('Manage this event on the website.');
+    expect(json(menu)).toContain(`https://vintageguild.gg/officers/events/${wed.id}`);
+    expect(json(menu)).not.toMatch(/manage:(move|cancel|confirm):/);
     const after = await g.host.ok<{ event: RaidEvent }>(g.aeryn, 'raid-get', { eventId: wed.id });
-    expect(after.event.startsAt).toBe(WED + HOUR);
-    await g.host.tick();
-    const wedCard = g.host.editsTo(SIGNUP_CHANNEL).at(-1)!;
-    expect(JSON.stringify(wedCard.message)).toContain(`<t:${(WED + HOUR) / 1000}:`);
+    expect(after.event.startsAt).toBe(wed.startsAt);
 
-    // Thursday is cancelled: asked first, then confirmed; its card loses its buttons.
-    expect(text(await click(g.rook, `manage:cancel:${thu.id}`))).toMatch(/^Cancel \*\*Raid night/);
-    expect(text(await click(g.rook, `manage:confirm:${thu.id}`))).toMatch(/^Cancelled/);
+    // A second event has its own independent deep link; neither action changes it in Discord.
+    const second = await click(g.rook, `manage:${thu.id}`);
+    expect(json(second)).toContain(`https://vintageguild.gg/officers/events/${thu.id}`);
     const gone = await g.host.ok<{ event: RaidEvent }>(g.aeryn, 'raid-get', { eventId: thu.id });
-    expect(gone.event.status).toBe('cancelled');
-    await g.host.tick();
-    const thuCard = g.host.editsTo(SIGNUP_CHANNEL).at(-1)!;
-    expect(thuCard.message.embeds?.[0]?.title).toBe('Cancelled · Raid night · Molten Core');
-    expect(thuCard.message.components).toEqual([]);
+    expect(gone.event.status).toBe('open');
   });
 
   it('J84 · see the week in one post and check my own signups privately', async () => {

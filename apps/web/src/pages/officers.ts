@@ -50,6 +50,8 @@ import { markCurrentLink } from '../nav';
 import {
   type OfficerSection,
   type OfficerTabId,
+  officerEventFromUrl,
+  officerEventHref,
   officerTabHref,
   sectionFromUrl,
   tabFromUrl as sectionTab,
@@ -447,6 +449,29 @@ const template = html<Page>`
         )}
 
         ${when(
+          (x) => x.tab === 'tonight' && !!x.raid && x.canLead,
+          html<Page>`
+            <p class="actions" aria-label="Manage this event">
+              <button type="button" @click="${(x) => x.editSelectedEvent()}">Move event</button>
+              <button type="button" class="danger-outline" @click="${(x) => x.cancelSelectedEvent()}">Cancel event</button>
+            </p>
+            ${when(
+              (x) => x.editingEvent,
+              html<Page>`
+                <vintage-raid-form
+                  default-zone="America/Chicago"
+                  :now="${() => Date.now()}"
+                  :raid="${(x) => x.editingEvent}"
+                  @form-submit="${(x, c) => x.saveSelectedEvent((c.event as CustomEvent<{ command: 'raid-update'; input: unknown }>).detail)}"
+                  @form-cancel="${(x) => (x.editingEvent = null)}"
+                ></vintage-raid-form>
+              `,
+            )}
+            ${when((x) => x.eventActionError, html<Page>`<p class="error" role="alert">${(x) => x.eventActionError}</p>`)}
+          `,
+        )}
+
+        ${when(
           (x) => x.tab === 'tonight',
           html<Page>`
             <vintage-tonight
@@ -666,7 +691,8 @@ export class Page extends FASTElement {
   /** Leaders and officers see the room; everyone else gets the sign-in card or a note. */
   readonly allowed = currentView() === 'officer';
   @observable raids: RaidRow[] = [];
-  @observable selectedId = '';
+  readonly eventUrlId = officerEventFromUrl(location.pathname);
+  @observable selectedId = this.eventUrlId ?? '';
   @observable signups: TonightSignup[] = [];
   @observable waiting: { memberId: string; displayName: string }[] = [];
   /** Each registered character's professions, by character id, from the guild roster. */
@@ -727,6 +753,8 @@ export class Page extends FASTElement {
   @observable calendarBot: CoordinatorDeskRaid[] = [];
   @observable calendarError = '';
   @observable calendarLoaded = false;
+  @observable editingEvent: CalendarRaid | null = null;
+  @observable eventActionError = '';
   /** Bumped per calendar read, so a slow earlier read never lands over a newer one. */
   private calendarRead = 0;
   @observable coordinatorConfig: CoordinatorDeskConfig | null = null;
@@ -911,7 +939,10 @@ export class Page extends FASTElement {
     if (this.tab === 'progress') void this.loadProgress();
     if (this.tab === 'roles') void this.loadRoster();
     // An older `/officers?tab=…` link: show the section's own address, so its header link is marked.
-    const href = officerTabHref(this.section, this.tab);
+    const href =
+      this.eventUrlId && this.section.id === 'events' && this.tab === 'tonight'
+        ? officerEventHref(this.eventUrlId)
+        : officerTabHref(this.section, this.tab);
     if (`${location.pathname}${location.search}` !== href) {
       history.replaceState(history.state, '', `${href}${location.hash}`);
       markCurrentLink(location.pathname);
@@ -1123,11 +1154,67 @@ export class Page extends FASTElement {
 
   pick(eventId: string): void {
     this.selectedId = eventId;
+    if (this.section.id === 'events' && this.tab === 'tonight') {
+      history.replaceState(
+        history.state,
+        '',
+        eventId ? officerEventHref(eventId) : this.section.path,
+      );
+      markCurrentLink(location.pathname);
+    }
     if (this.tab === 'tonight' && this.$fastController.isConnected) {
       this.watchTonightDetail(eventId);
     } else {
       void this.load();
     }
+  }
+
+  /** Keep event settings and roster together on the deep-linkable Tonight management screen. */
+  editSelectedEvent(): void {
+    const row = this.raids.find((r) => r.event.id === this.selectedId);
+    if (!row || !this.canLead) return;
+    this.eventActionError = '';
+    this.editingEvent = calendarRaid(row);
+  }
+
+  async saveSelectedEvent(submit: { command: 'raid-update'; input: unknown }): Promise<void> {
+    const result = await getCommandClient().run('raid-update', submit.input);
+    if (!result.success) {
+      this.eventActionError = result.error?.message ?? 'Could not save the event';
+      return;
+    }
+    this.editingEvent = null;
+    this.eventActionError = '';
+    await this.load();
+  }
+
+  async cancelSelectedEvent(): Promise<void> {
+    const row = this.raids.find((r) => r.event.id === this.selectedId);
+    if (!row || !this.canLead) return;
+    this.eventActionError = '';
+    const preview = await getCommandClient().run<{
+      preview?: { signups?: number };
+      confirmToken?: string;
+    }>('raid-cancel', { eventId: row.event.id });
+    if (!preview.success || !preview.data?.confirmToken) {
+      this.eventActionError = preview.error?.message ?? 'Could not prepare cancellation';
+      return;
+    }
+    const count = preview.data.preview?.signups ?? 0;
+    const detail = count
+      ? `${count} signup${count === 1 ? '' : 's'} will stay for history.`
+      : 'Nobody has signed up.';
+    if (!window.confirm(`Cancel ${row.event.name}? ${detail} This cannot be undone.`)) return;
+    const result = await getCommandClient().run(
+      'raid-cancel',
+      { eventId: row.event.id },
+      { confirmToken: preview.data.confirmToken },
+    );
+    if (!result.success) {
+      this.eventActionError = result.error?.message ?? 'Could not cancel the event';
+      return;
+    }
+    await this.load();
   }
 
   /** Live clients push Tonight updates automatically; one-shot clients re-read. */
@@ -1213,7 +1300,7 @@ export class Page extends FASTElement {
           this.raids = (list.data ?? []).filter(
             (r) => r.event.status === 'open' || r.event.status === 'locked',
           );
-          if (!this.raids.some((r) => r.event.id === this.selectedId)) {
+          if (!this.eventUrlId && !this.raids.some((r) => r.event.id === this.selectedId)) {
             this.selectedId = this.raids[0]?.event.id ?? '';
           }
           if (!this.selectedId) {
@@ -1287,7 +1374,7 @@ export class Page extends FASTElement {
     this.raids = (list.data ?? []).filter(
       (r) => r.event.status === 'open' || r.event.status === 'locked',
     );
-    if (!this.raids.some((r) => r.event.id === this.selectedId)) {
+    if (!this.eventUrlId && !this.raids.some((r) => r.event.id === this.selectedId)) {
       this.selectedId = this.raids[0]?.event.id ?? '';
     }
     const eventId = this.selectedId;
