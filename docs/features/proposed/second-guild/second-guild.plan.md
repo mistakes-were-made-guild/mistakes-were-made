@@ -129,8 +129,10 @@ The flavor reaches comp-solver as an argument: `deps.gameFlavor` in raids and si
 coordinator's `TickEvent.flavor` (stamped at load), `GAME_FLAVOR` in apps/api and the web.
 Forever's targets, buffs and posts are unchanged (pinned by tests). Left out as unsure: a
 hunter's Primal Rage (needs the right pet), Devotion Aura's retail reach, Atrophic Poison, and
-Healthstones. #507's wording fixes are in the same change; the other places that still
-capitalize a class id by hand are #518.
+Healthstones. #507's wording fixes are in the same change. #518 fixed the last hand-written
+class names (the raise-need reply, the application post and the recruiting post). The ui-kit
+elements and Discord lines name a class through `titleCase`, which uses `classLabel`, and
+tests pin "Death Knight" there.
 
 ### D. Opt-out attendance (Vintage, a guild setting in data)
 
@@ -145,13 +147,15 @@ A coordinator setting `attendance: 'signup' | 'opt-out'`, saved with `coordinato
 | D4 | Officers set the night's 20 and the bench (the existing Standby and bench). Attendance credits the bench as today |
 | D5 | Weekly plan post: the officers' plan text plus who's out, posted on a set day (MWM posts on Wednesdays) |
 
-**D5 status (2026-12-09):** 🚧 built and tested, not merged or deployed. `coordinator-plan-set`
+**D5 status (2026-12-10):** 🚧 built and tested (#517 merged), not run live. `coordinator-plan-set`
 (officer) saves a week's plan, `coordinator-plan-preview` (leader) shows the post without
 sending it, and `coordinator-config-set` gains `planPost` (off by default, so Vintage sees no
 change), `planPostDay`, `planPostTime`, `planPostTimeZone`, and `planPostChannelId`. The tick
 posts once per week at that time and edits the post as the plan or absences change. MWM sets
-`planPost: true, planPostDay: "wed"`. The site has no editor for it yet (#516; see the
-[opt-out-attendance](../../active/opt-out-attendance/opt-out-attendance.plan.md) follow-ups).
+`planPost: true, planPostDay: "wed"`. On the site, the quarters' Bot tab sets attendance and
+the plan post, and its Weekly plan section writes this or next week's plan and shows who's out
+(#516; [opt-out-attendance](../../active/opt-out-attendance/opt-out-attendance.plan.md),
+decision 11).
 
 ### C. MWM deployment (MWM repo and consoles)
 
