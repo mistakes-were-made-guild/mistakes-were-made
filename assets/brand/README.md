@@ -18,6 +18,13 @@ letterforms (`--color-gold-*`), the crimson tag (`--color-crimson-*`), and the i
 (`--color-iron-*`), sampled from `vintage-logo-color.png`. Values and method:
 [libs/design-tokens](../../libs/design-tokens/README.md#palette).
 
+## Mistakes Were Made
+
+This copy of the platform runs the Mistakes Were Made guild. Its artwork is the `mwm-*` files
+here, plus the icons and `og-image.jpg` in `apps/web/public/`: see [mwm-brand.md](mwm-brand.md)
+for the files, the palette, and the proposed theme. The `vintage-*` files stay until the guild
+name and logo are configurable.
+
 ## Theming the two-tone logo
 
 ```css
