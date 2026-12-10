@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@fontsource-variable/bitter": "^5.3.0",
-    "@fontsource/ibm-plex-mono": "^5.3.0",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
     "@fontsource/ibm-plex-sans": "^5.3.0",
     "@lushly-dev/fast-element": "workspace:*",
     "@microsoft/fast-router": "workspace:*",
