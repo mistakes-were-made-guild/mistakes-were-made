@@ -4,6 +4,8 @@
 interface ImportMetaEnv {
   /** The guild server (Convex deployment). Required: a Vercel build fails without it (vite.config.ts). */
   readonly VITE_CONVEX_URL?: string;
+  /** The guild's game: `forever` (default) or `retail` (src/game-flavor.ts). */
+  readonly VITE_GAME_FLAVOR?: string;
   /** The guild's name (default "Vintage"). */
   readonly VITE_GUILD_NAME?: string;
   /** The Discord bot's name; the site calls the bot by it (default: the guild's name, as Vintage's site does). */

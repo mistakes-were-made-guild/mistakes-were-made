@@ -70,6 +70,25 @@ function brandHtml(brand: SiteBrand): Plugin {
 }
 
 /**
+ * `@vintage/wow-data`'s GAME_FLAVORS. Node loads this config without a TS loader, so it can't import
+ * that package; `src/game-flavor.test.ts` keeps the two lists equal.
+ */
+const BUILD_GAME_FLAVORS: readonly string[] = ['forever', 'retail'];
+
+/**
+ * Checks VITE_GAME_FLAVOR when the build starts. The site only parses it in the browser, so
+ * without this a typo in Vercel's env would build fine and ship a page that never loads.
+ */
+function requireGameFlavor(env: Record<string, string>): void {
+  const value = env.VITE_GAME_FLAVOR?.trim().toLowerCase();
+  if (value && !BUILD_GAME_FLAVORS.includes(value)) {
+    throw new Error(
+      `VITE_GAME_FLAVOR "${value}" is not a game flavor: use ${BUILD_GAME_FLAVORS.join(' or ')}`,
+    );
+  }
+}
+
+/**
  * A production build on Vercel has to name its guild server: without VITE_CONVEX_URL the site
  * would ship unable to sign anyone in. Other builds (CI, local) only warn; the site then stays
  * signed out (src/main.ts).
@@ -85,6 +104,7 @@ function requireConvexUrl(env: Record<string, string>, mode: string): void {
 export default defineConfig(({ mode }) => {
   // VITE_* from .env files and the process (Vercel's project env).
   const env = loadEnv(mode, here, 'VITE_');
+  requireGameFlavor(env);
   requireConvexUrl(env, mode);
   return {
     plugins: [brandHtml(siteBrand(env))],

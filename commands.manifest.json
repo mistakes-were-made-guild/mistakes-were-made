@@ -675,7 +675,11 @@
               "shaman",
               "mage",
               "warlock",
-              "druid"
+              "druid",
+              "deathknight",
+              "demonhunter",
+              "evoker",
+              "monk"
             ]
           },
           "spec": {
@@ -2020,7 +2024,11 @@
               "shaman",
               "mage",
               "warlock",
-              "druid"
+              "druid",
+              "deathknight",
+              "demonhunter",
+              "evoker",
+              "monk"
             ]
           },
           "spec": {
@@ -2131,7 +2139,11 @@
               "shaman",
               "mage",
               "warlock",
-              "druid"
+              "druid",
+              "deathknight",
+              "demonhunter",
+              "evoker",
+              "monk"
             ]
           },
           "spec": {
@@ -2872,7 +2884,11 @@
                 "shaman",
                 "mage",
                 "warlock",
-                "druid"
+                "druid",
+                "deathknight",
+                "demonhunter",
+                "evoker",
+                "monk"
               ]
             }
           },
@@ -3013,7 +3029,11 @@
                 "shaman",
                 "mage",
                 "warlock",
-                "druid"
+                "druid",
+                "deathknight",
+                "demonhunter",
+                "evoker",
+                "monk"
               ]
             }
           },
@@ -4710,7 +4730,7 @@
             "maxLength": 2000
           },
           "needs": {
-            "maxItems": 45,
+            "maxItems": 65,
             "type": "array",
             "items": {
               "type": "object",
@@ -4726,7 +4746,11 @@
                     "shaman",
                     "mage",
                     "warlock",
-                    "druid"
+                    "druid",
+                    "deathknight",
+                    "demonhunter",
+                    "evoker",
+                    "monk"
                   ]
                 },
                 "role": {

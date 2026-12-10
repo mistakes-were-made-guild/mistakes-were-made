@@ -22,6 +22,7 @@ settings come from the Discord Developer Portal → your application.
 | `VINTAGE_SLASH_COMMAND` | Optional: the slash command, if not `vintage`; the same value in the Convex env | The command `scripts/register-commands.ts` registers and the endpoint answers |
 | `VINTAGE_BOT_NAME` | Optional: the bot's name, if not `Random` | The endpoint's own replies and the registered descriptions |
 | `VINTAGE_GUILD_NAME` | Optional: the guild's name, if not `Vintage` | The registered descriptions, `/mcp`'s metadata and instructions |
+| `VINTAGE_GAME_FLAVOR` | Optional: `forever` (default) or `retail`, the same as the Convex env | `scripts/register-commands.ts`: the classes `character add` and `apply` offer (`commandsFor`) |
 
 ## MCP endpoint and sign-in metadata
 

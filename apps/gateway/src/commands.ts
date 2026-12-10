@@ -1,13 +1,15 @@
 // The slash commands the gateway answers. The register script sends these definitions to
 // Discord, and the interaction handler routes on the same names, so they cannot drift apart.
 // apps/api imports this file too (`@vintage/gateway/commands`) to build Random's help pages in
-// Convex, so it stays pure data: discord-kit and guild-kit's brand only, no Node or Vercel
-// imports. The names a member reads (the command itself, the bot's and guild's names in a few
-// descriptions) come from a `GuildBrand`; `RANDOM_COMMAND` is Vintage's, and the register script
-// builds the deployment's own with `slashCommandsFor(brandFromEnv(process.env))`.
+// Convex, so it stays pure data: discord-kit, guild-kit's brand and pure libs only, no Node or
+// Vercel imports. The names a member reads (the command itself, the bot's and guild's names in a
+// few descriptions) come from a `GuildBrand`, and the class choices from the deployment's game:
+// `RANDOM_COMMAND` is Vintage's, and the register script builds the deployment's own with
+// `slashCommandsFor(brandFromEnv(process.env), flavor)`.
 import { type ApplicationCommand, ApplicationCommandOptionType } from '@vintage/discord-kit';
 import { featureOn } from '@vintage/features';
 import { DEFAULT_BRAND, type GuildBrand } from '@vintage/guild-kit';
+import { classLabel, DEFAULT_GAME_FLAVOR, flavorData, type GameFlavor } from '@vintage/wow-data';
 
 const T = ApplicationCommandOptionType;
 
@@ -309,17 +311,12 @@ const SCHEDULE_GROUP = {
   ],
 };
 
-const CLASS_CHOICES = [
-  'warrior',
-  'paladin',
-  'hunter',
-  'rogue',
-  'priest',
-  'shaman',
-  'mage',
-  'warlock',
-  'druid',
-].map((c) => ({ name: c.charAt(0).toUpperCase() + c.slice(1), value: c }));
+/**
+ * The class choices for a flavor's game: 9 for WoW: Forever, 13 for retail (Discord allows 25).
+ * Registered per deployment, so a Forever guild never offers a death knight.
+ */
+export const classChoices = (flavor: GameFlavor) =>
+  flavorData(flavor).classNames.map((c) => ({ name: classLabel(c), value: c }));
 
 /** One of the member's own characters, suggested as they type (autocomplete, #149). */
 const OWN_CHARACTER = {
@@ -337,7 +334,7 @@ const OWN_CHARACTER = {
  * the chosen class, names from the member's own characters); the commands still check what's
  * typed, since a member can ignore the suggestions.
  */
-const CHARACTER_GROUP = {
+const characterGroup = (flavor: GameFlavor) => ({
   type: T.SUB_COMMAND_GROUP,
   name: 'character',
   description: 'Your characters: add, list, set your main, remove',
@@ -360,7 +357,7 @@ const CHARACTER_GROUP = {
           name: 'class',
           description: 'Its class',
           required: true,
-          choices: CLASS_CHOICES,
+          choices: classChoices(flavor),
         },
         {
           type: T.STRING,
@@ -413,7 +410,7 @@ const CHARACTER_GROUP = {
       options: [OWN_CHARACTER],
     },
   ],
-};
+});
 
 /**
  * `/vintage absence …` (absences.plan.md §5): date-range absences and weekly absent/late nights.
@@ -499,7 +496,7 @@ const ASK = {
 };
 
 /** `/vintage apply`: the short answers here, the long ones in a modal (#135). */
-const APPLY = {
+const apply = (flavor: GameFlavor) => ({
   type: T.SUB_COMMAND,
   name: 'apply',
   description: 'Apply to raid with Vintage',
@@ -516,7 +513,7 @@ const APPLY = {
       name: 'class',
       description: 'Your class',
       required: true,
-      choices: CLASS_CHOICES,
+      choices: classChoices(flavor),
     },
     {
       type: T.STRING,
@@ -535,7 +532,7 @@ const APPLY = {
       ],
     },
   ],
-};
+});
 
 /** `/vintage recruiting`: the open needs; leaders and officers post it to the channel. */
 const RECRUITING = {
@@ -605,6 +602,9 @@ const HELP = {
  * With Polls off (`@vintage/features`), `/vintage poll` and `/vintage event pick-night` aren't
  * registered, so Discord doesn't offer them.
  */
+const CHARACTER_GROUP = characterGroup(DEFAULT_GAME_FLAVOR);
+const APPLY = apply(DEFAULT_GAME_FLAVOR);
+
 const REGISTERED_EVENT_GROUP = POLLS_ON
   ? EVENT_GROUP
   : { ...EVENT_GROUP, options: EVENT_GROUP.options.filter((o) => o.name !== 'pick-night') };
@@ -612,8 +612,14 @@ const REGISTERED_EVENT_GROUP = POLLS_ON
 /** The names a member reads in the command definitions. */
 export type SlashBrand = Pick<GuildBrand, 'guildName' | 'botName' | 'slashCommand'>;
 
-/** The bot's slash command for a deployment: its name and the descriptions that name the bot or guild. */
-export function slashCommandFor(brand: SlashBrand = DEFAULT_BRAND) {
+/**
+ * The bot's slash command for a deployment: its name, the descriptions that name the bot or guild,
+ * and the classes `character add` and `apply` offer for its game.
+ */
+export function slashCommandFor(
+  brand: SlashBrand = DEFAULT_BRAND,
+  flavor: GameFlavor = DEFAULT_GAME_FLAVOR,
+) {
   const { guildName, botName } = brand;
   return {
     name: brand.slashCommand,
@@ -636,14 +642,14 @@ export function slashCommandFor(brand: SlashBrand = DEFAULT_BRAND) {
       ...(POLLS_ON ? [POLL_GROUP] : []),
       REGISTERED_EVENT_GROUP,
       SCHEDULE_GROUP,
-      CHARACTER_GROUP,
+      characterGroup(flavor),
       ABSENCE_GROUP,
       ROSTER_GROUP,
       {
         ...ASK,
         description: `Ask ${botName} about raids, signups, the roster, polls, or recruiting`,
       },
-      { ...APPLY, description: `Apply to raid with ${guildName}` },
+      { ...apply(flavor), description: `Apply to raid with ${guildName}` },
       { ...RECRUITING, description: `Show who ${guildName} is recruiting` },
     ],
   } satisfies ApplicationCommand;
@@ -678,9 +684,20 @@ export const AUTOCOMPLETED_GROUPS: ReadonlySet<string> = new Set([
   ABSENCE_GROUP.name,
 ]);
 
+/** Vintage's `/vintage` for a flavor's game: that game's classes in `character add` and `apply`. */
+export function randomCommandFor(flavor: GameFlavor): typeof RANDOM_COMMAND {
+  return slashCommandFor(DEFAULT_BRAND, flavor);
+}
+
+/** Every command to register, for a flavor's game. */
+export const commandsFor = (flavor: GameFlavor): readonly ApplicationCommand[] => [
+  randomCommandFor(flavor),
+];
+
 export const COMMANDS: readonly ApplicationCommand[] = [RANDOM_COMMAND];
 
-/** Every command the register script sends, for one deployment's brand. */
-export const slashCommandsFor = (brand: SlashBrand): readonly ApplicationCommand[] => [
-  slashCommandFor(brand),
-];
+/** Every command the register script sends, for one deployment's brand and game. */
+export const slashCommandsFor = (
+  brand: SlashBrand,
+  flavor: GameFlavor = DEFAULT_GAME_FLAVOR,
+): readonly ApplicationCommand[] => [slashCommandFor(brand, flavor)];

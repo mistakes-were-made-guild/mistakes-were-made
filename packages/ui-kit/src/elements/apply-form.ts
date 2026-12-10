@@ -1,8 +1,9 @@
 import { attr, css, FASTElement, html, observable, repeat, when } from '@lushly-dev/fast-element';
 import { command, failure } from '@lushly-dev/fast-element/command.js';
-import { CLASS_NAMES, type WowClass } from '@vintage/wow-data';
+import { classLabel, type WowClass } from '@vintage/wow-data';
 import { brand } from '../brand';
 import { getCommandClient } from '../client';
+import { flavorClasses } from '../flavor';
 import { titleCase } from '../labels';
 import { describeError, type ElementResult, toElementResult } from '../result';
 import { deskStyles, pageScaleStyles } from './desk-styles';
@@ -81,8 +82,8 @@ const template = html<VintageApplyForm>`
             <label for="class">Class</label>
             <select id="class" :value="${(x) => x.fields.wowClass}" @change="${(x, c) => x.set('wowClass', (c.event.target as HTMLSelectElement).value)}">
               ${repeat(
-                () => CLASS_NAMES,
-                html<WowClass>`<option value="${(c) => c}">${(c) => titleCase(c)}</option>`,
+                () => flavorClasses(),
+                html<WowClass>`<option value="${(c) => c}">${(c) => classLabel(c)}</option>`,
               )}
             </select>
           </div>

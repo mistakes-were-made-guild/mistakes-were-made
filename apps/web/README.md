@@ -67,6 +67,10 @@ pnpm --filter @vintage/web build   # dist/
   | `VITE_SITE_DESCRIPTION` | Vintage's line | `description`, `og:description` |
   | `VITE_OG_IMAGE_ALT` | "The <guild> logo beside an orc warrior facing a dragon" | `og:image:alt` (the image is `public/og-image.jpg`) |
   | `VITE_BRAND_LOGO` | `assets/brand/vintage-logo.svg` | Header logo, repo-relative. An `.svg` is inlined and follows the theme; a `.png`, `.webp`, or `.jpg` is an `<img>` served at `/brand/<file>` |
+- **Game flavor:** `VITE_GAME_FLAVOR` (`forever`, the default, or `retail`; `src/game-flavor.ts`)
+  is read at build time and matches the Convex env's `VINTAGE_GAME_FLAVOR`. `main.ts` hands it to
+  ui-kit (`setGameFlavor`) before anything renders, so class pickers, specs, roles, the roster's
+  class chart, level cap and secondary skills, and Wowhead links follow the guild's game.
 - **Fonts** are self-hosted from Fontsource (Bitter variable for display, IBM Plex Sans and
   Mono), imported in `src/main.ts`; the families are design tokens. `index.html` preloads one
   file, Bitter's latin upright woff2 (variable, so every weight), for the hero headline; Vite
