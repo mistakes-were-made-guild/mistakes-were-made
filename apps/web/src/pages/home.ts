@@ -30,6 +30,7 @@ import {
   type Signup,
   type SignupGuess,
   type SignupStatus,
+  takesImplicit,
   targetsOf,
 } from '@vintage/raids/contract';
 import {
@@ -49,6 +50,7 @@ import {
   type Unsubscribe,
   watchCommand,
 } from '@vintage/ui-kit';
+import { brand } from '@vintage/ui-kit/brand';
 import { characterLabel } from '../characters';
 import { ART } from '../content/art';
 import { countdown, formatMonthDay, formatTime, formatWeekday, preferredTimeZone } from '../dates';
@@ -59,7 +61,7 @@ import { type PollCardModel, type PollGet, pollCardModel } from '../polls';
 const POLLS_ON = featureOn('polls');
 
 import { playersLabel, raidHref, signupCounts } from '../raids';
-import { describeNights, describeTimings, lockLabel } from '../schedules';
+import { attendanceOf, describeNights, describeTimings, lockLabel } from '../schedules';
 import { currentSession } from '../session';
 import {
   consumePendingSection,
@@ -112,6 +114,16 @@ const ANSWER_CAPTIONS: Record<SignupStatus, string> = {
   declined: 'you’re out this time',
   bench: 'you’re on the bench',
 };
+
+/** The news card's line while its log is loading, closed to visitors, or empty. */
+function feedEmptyText(x: { feedLoaded: boolean; raidsFailed: boolean }): string {
+  const name = brand().assistantName;
+  if (!x.feedLoaded) return `Loading ${name}’s log…`;
+  if (x.raidsFailed) {
+    return `${name}’s log is for members. Sign in with Discord to see what it posted and why.`;
+  }
+  return `Nothing yet. ${name} posts signups a week ahead and logs every reminder here.`;
+}
 
 const template = html<Page>`
   ${when(
@@ -214,6 +226,7 @@ const template = html<Page>`
                     event-title="${(x) => x.next?.event.name}"
                     starts-at="${(x) => x.next?.event.startsAt}"
                     lock-label="${(x) => x.lockLabel}"
+                    attendance="${(x) => (x.optOut ? 'opt-out' : 'signup')}"
                     queue-position="${(x) => x.mySignup?.queuePosition ?? null}"
                     status="${(x) => x.next?.myStatus ?? 'none'}"
                     late-minutes="${(x) => x.mySignup?.lateMinutes ?? null}"
@@ -330,7 +343,7 @@ const template = html<Page>`
         id="news"
         data-section
         data-section-eyebrow="News"
-        data-section-title="From Vintage"
+        data-section-title="${() => `From ${brand().assistantName}`}"
         data-section-action="Open the log"
         aria-labelledby="h-news"
       >
@@ -339,13 +352,13 @@ const template = html<Page>`
             <div class="lead byline">
               <img class="mascot" src="${ART.coordinator}" alt="" loading="lazy" decoding="async" />
               <span class="eyebrow">News</span>
-              <h2 id="h-news">From Vintage</h2>
+              <h2 id="h-news">From ${() => brand().assistantName}</h2>
             </div>
             <span class="mono">bot activity · raid notices</span>
           </header>
           <div class="${() => (POLLS_ON ? 'two' : 'two solo')}">
             <div class="card">
-              <span class="eyebrow">What Vintage did · newest first</span>
+              <span class="eyebrow">What ${() => brand().assistantName} did · newest first</span>
               <div class="feed">
                 ${repeat(
                   (x) => x.feed,
@@ -358,12 +371,12 @@ const template = html<Page>`
                 )}
                 ${when(
                   (x) => x.feed.length === 0,
-                  html<Page>`<p class="muted">${(x) => (!x.feedLoaded ? 'Loading Vintage’s log…' : x.raidsFailed ? 'Vintage’s log is for members. Sign in with Discord to see what it posted and why.' : 'Nothing yet. Vintage posts signups a week ahead and logs every reminder here.')}</p>`,
+                  html<Page>`<p class="muted">${(x) => feedEmptyText(x)}</p>`,
                 )}
               </div>
               ${when(
                 (x) => x.feed.length > 0 && x.feed.length < 4,
-                html`<p class="muted small">Early days: the log fills in as Vintage posts, reminds, locks, and promotes. Every entry answers “why did Vintage ping me?”.</p>`,
+                html`<p class="muted small">Early days: the log fills in as ${() => brand().assistantName} posts, reminds, locks, and promotes. Every entry answers “why did ${() => brand().assistantName} ping me?”.</p>`,
               )}
             </div>
             ${when(
@@ -800,6 +813,8 @@ export class Page extends FASTElement {
   /** The open poll the member may vote on, as the card shows it. */
   @observable poll: PollCardModel | null = null;
   @observable raids: RaidRow[] = [];
+  /** How the guild takes attendance (`coordinator-attendance-get`); `signup` until read. */
+  @observable guildAttendance = 'signup';
   @observable nextCounts: SignupCounts = EMPTY_COUNTS;
   @observable main: Character | null = null;
   /** The member's characters (`character-list`), for the signup card's Switch character. */
@@ -973,7 +988,13 @@ export class Page extends FASTElement {
   get lockLabel(): string {
     const next = this.next;
     if (!next) return '';
-    return lockLabel(next.event.status, next.locksAt, Date.now(), preferredTimeZone());
+    return lockLabel(next.event.status, next.locksAt, Date.now(), preferredTimeZone(), this.optOut);
+  }
+
+  /** The next raid takes attendance opt-out: a guild raid in a guild that counts everyone in. */
+  get optOut(): boolean {
+    const next = this.next;
+    return this.guildAttendance === 'opt-out' && !!next && takesImplicit(next.event);
   }
 
   get mainLabel(): string {
@@ -1373,7 +1394,7 @@ export class Page extends FASTElement {
       this.nextNeeded = [];
       return;
     }
-    const [signups, guess, absences] = await Promise.all([
+    const [signups, guess, absences, attendance] = await Promise.all([
       client.read<SignupRow[]>('signup-list', { eventId: next.event.id }),
       this.signUpAllowed
         ? client.read<SignupGuess | null>('signup-suggest', { eventId: next.event.id })
@@ -1381,7 +1402,9 @@ export class Page extends FASTElement {
       canSignUp(currentSession(), 'guild')
         ? client.read<{ absences: Absence[] }>('absence-list')
         : null,
+      client.read<{ attendance: string }>('coordinator-attendance-get'),
     ]);
+    this.guildAttendance = attendanceOf(attendance);
     this.guess = guess?.success ? (guess.data ?? null) : null;
     this.absences = absences?.success ? (absences.data?.absences ?? []) : [];
     const rows = signups.success ? (signups.data ?? []) : [];

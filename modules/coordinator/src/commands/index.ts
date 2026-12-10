@@ -5,16 +5,16 @@ export {
   assessmentSlot,
   buildAssessment,
   parseRaiseNeedCustomId,
-  ROLE_CLASSES,
   raiseNeedCustomId,
   renderAssessment,
+  roleClasses,
   WORDING_INSTRUCTIONS,
 } from '../domain/assessment';
 
 import { error, success, tierAllows } from '@vintage/guild-kit';
 import { GUILD_RANKS } from '@vintage/identity/contract';
 import { z } from 'zod';
-import { TEST_RULE_PREFIX } from '../contract';
+import { ATTENDANCE_MODES, isOptOut, TEST_RULE_PREFIX } from '../contract';
 import { renderSignupPost } from '../domain/card';
 import { runsWhole } from '../domain/kind-words';
 import { nonResponders, planTick } from '../domain/plan';
@@ -22,6 +22,7 @@ import { buildImportString, hashMessage } from '../domain/render';
 import { command } from '../store';
 import { raidNightPoll } from './raid-night';
 
+export { type AppEmojiIds, appEmojiId, parseAppEmoji, useAppEmoji } from '../domain/app-emoji';
 export { renderRosterReply } from '../domain/card';
 export {
   type DropoutAlert,
@@ -76,7 +77,9 @@ export const coordinatorStatus = command({
   handler: async (_input, { guildId, deps, now }) => {
     const at = now();
     const state = await deps.tickSource.load(guildId, at);
-    const due = planTick(state, at, (tick) => hashMessage(renderSignupPost(tick, state.members)));
+    const due = planTick(state, at, (tick) =>
+      hashMessage(renderSignupPost(tick, state.members, { attendance: state.config.attendance })),
+    );
     const upcoming = state.events.map((tick) => ({
       eventId: tick.event.id,
       name: tick.event.name,
@@ -170,7 +173,9 @@ export const coordinatorConfigSet = command({
     'whether Tentative signups get a DM asking if they can make it once the leads get the ' +
     'party draft (tentativeCheck), and whether the signup channel keeps an "Upcoming raids" ' +
     'post (every raid whose signup card is up and that has not started, cancelled ones left ' +
-    'out) with a My signups button (weekPost).',
+    'out) with a My signups button (weekPost). attendance: signup (members answer each raid; ' +
+    'the default) or opt-out (the expected ranks are in for every guild raid unless an absence ' +
+    'or their own answer says they are out; no reminders, reminder DMs, or Not answered list).',
   tier: 'officer',
   mutation: true,
   input: z.object({
@@ -186,11 +191,34 @@ export const coordinatorConfigSet = command({
     postRaidFeedbackSurvey: z.boolean().optional(),
     tentativeCheck: z.boolean().optional(),
     weekPost: z.boolean().optional(),
+    attendance: z.enum(ATTENDANCE_MODES).optional(),
   }),
   handler: async (input, { guildId, deps, now }) => {
     const patch = Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined));
     const config = await deps.coordinator.setConfig(guildId, patch, now());
     return success(config, { reasoning: 'Coordinator settings saved' });
+  },
+});
+
+export const coordinatorAttendanceGet = command({
+  name: 'coordinator-attendance-get',
+  description:
+    'How the guild takes attendance: signup (members answer each raid) or opt-out (the expected ' +
+    'ranks are in for every guild raid unless an absence or their own answer says they are out). ' +
+    'The site words the raid card by it.',
+  tier: 'friend',
+  input: z.object({}),
+  handler: async (_input, { guildId, deps }) => {
+    const { attendance } = await deps.coordinator.getConfig(guildId);
+    return success(
+      { attendance },
+      {
+        reasoning:
+          attendance === 'opt-out'
+            ? "Opt-out: everyone expected is in unless they say they're out"
+            : 'Signups: members answer each raid',
+      },
+    );
   },
 });
 
@@ -222,13 +250,13 @@ export const coordinatorTestDm = command({
   tier: 'leader',
   mutation: true,
   input: z.object({}),
-  handler: async (_input, { caller, guildId, deps, now }) => {
+  handler: async (_input, { caller, guildId, deps, now, brand }) => {
     const state = await deps.tickSource.load(guildId, now());
     const member = caller.memberId
       ? state.members.find((m) => m.memberId === caller.memberId)
       : undefined;
     if (!member) {
-      return error('NOT_ON_DISCORD', 'Vintage has no Discord account for you', {
+      return error('NOT_ON_DISCORD', `${brand.guildName} has no Discord account for you`, {
         suggestion: 'Sign in to the site with Discord, then try again',
         retryable: false,
       });
@@ -275,6 +303,16 @@ export const coordinatorRemindNow = command({
         suggestion: 'Check the member id against coordinator-status',
         retryable: false,
       });
+    }
+    if (isOptOut(state.config)) {
+      return error(
+        'OPT_OUT_ATTENDANCE',
+        'This guild takes attendance opt-out: everyone expected is in unless they say they are out',
+        {
+          suggestion: 'Nobody needs a reminder; coordinator-config-set attendance changes the mode',
+          retryable: false,
+        },
+      );
     }
     if (!nonResponders(state, tick).some((m) => m.memberId === memberId)) {
       return error(
@@ -398,6 +436,7 @@ export const coordinatorCommands = [
   coordinatorResume,
   coordinatorRun,
   coordinatorConfigSet,
+  coordinatorAttendanceGet,
   coordinatorLog,
   coordinatorRepost,
   coordinatorTestDm,
