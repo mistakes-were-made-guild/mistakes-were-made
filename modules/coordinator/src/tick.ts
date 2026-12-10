@@ -14,10 +14,13 @@ import {
 import { tierAllows } from '@vintage/guild-kit';
 import { RANK_TIER } from '@vintage/identity/contract';
 import type { Poll, Survey } from '@vintage/polls/contract';
+import type { GameFlavor } from '@vintage/wow-data';
 import {
   type CoordinatorAction,
   type CoordinatorConfig,
   isOptOut,
+  PLAN_POST_EVENT_ID,
+  planPostRule,
   type RaidNight,
   TEST_RULE_PREFIX,
   WEEK_POST_EVENT_ID,
@@ -47,6 +50,7 @@ import {
 } from './domain/changes';
 import { triageNotes } from './domain/notes';
 import { optOutFor, type PlannedAction, planTick } from './domain/plan';
+import { livePlanWeek, planClock, renderPlanPost } from './domain/plan-post';
 import {
   decideRaidNight,
   type RaidNightDecision,
@@ -76,7 +80,7 @@ import {
 import { hashServerEvent, renderServerEvent, signupLink } from './domain/server-event';
 import { renderRaidSummary } from './domain/summary';
 import { renderWeekPost } from './domain/week-post';
-import type { TickEvent, TickFailure, TickMember, TickPorts, TickState } from './store';
+import type { TickEvent, TickFailure, TickMember, TickPorts, TickSource, TickState } from './store';
 
 /** A claim older than this is treated as abandoned (the tick that took it crashed). */
 export const CLAIM_STALE_MS = 10 * 60 * 1000;
@@ -115,6 +119,29 @@ type Logged = Exclude<PlannedAction, Unlogged>;
 
 /** Discord 50013: the bot lacks a permission. For server events that is CREATE_EVENTS. */
 const MISSING_PERMISSIONS = 50013;
+
+/**
+ * The tick's state with the deployment's game stamped on every raid (`TickEvent.flavor`), so
+ * comps, cards, and change lines use its role targets and raid buffs. Forever leaves it unset.
+ */
+export async function loadTickState(
+  source: Pick<TickSource, 'load'>,
+  guildId: string,
+  now: number,
+  flavor: GameFlavor | undefined,
+): Promise<TickState> {
+  const state = await source.load(guildId, now);
+  if (!flavor || flavor === 'forever') return state;
+  const stamp = (tick: TickEvent): TickEvent => ({ ...tick, flavor });
+  return {
+    ...state,
+    events: state.events.map(stamp),
+    ...(state.cancelled ? { cancelled: state.cancelled.map(stamp) } : {}),
+    ...(state.recorded
+      ? { recorded: state.recorded.map((r) => ({ ...r, tick: stamp(r.tick) })) }
+      : {}),
+  };
+}
 
 /** Card options shared across signup, party draft, party post, and final roster renders. */
 const cardOptions = (ports: TickPorts) => ({ siteUrl: ports.links?.siteUrl ?? null });
@@ -443,7 +470,7 @@ export async function sendTestDms(
   memberId: string,
   now: number,
 ): Promise<TickOutcome[]> {
-  const state = await ports.source.load(guildId, now);
+  const state = await loadTickState(ports.source, guildId, now, ports.gameFlavor);
   const member = state.members.find((m) => m.memberId === memberId);
   const [tick] = state.events;
   // coordinator-test-dm checked both; the raid or the member may have gone since.
@@ -509,7 +536,7 @@ export async function sendReminderNow(
   memberId: string,
   now: number,
 ): Promise<TickOutcome> {
-  const state = await ports.source.load(guildId, now);
+  const state = await loadTickState(ports.source, guildId, now, ports.gameFlavor);
   const tick = state.events.find((t) => t.event.id === eventId);
   const member = state.members.find((m) => m.memberId === memberId);
   const key = { guildId, eventId, rule: 'remind-now', target: `${memberId}:${now}` };
@@ -899,7 +926,7 @@ export async function runTick(ports: TickPorts, guildId: string, now: number): P
   }
   let state: TickState;
   try {
-    state = await ports.source.load(guildId, now);
+    state = await loadTickState(ports.source, guildId, now, ports.gameFlavor);
   } catch (err) {
     const detail = describe(err);
     outcomes.push({
@@ -920,7 +947,7 @@ export async function runTick(ports: TickPorts, guildId: string, now: number): P
   if (await syncOptOut(state, ports, now, outcomes)) {
     // A signup was added, changed, or removed: plan from what raids holds now.
     try {
-      state = await ports.source.load(guildId, now);
+      state = await loadTickState(ports.source, guildId, now, ports.gameFlavor);
     } catch (err) {
       const detail = describe(err);
       outcomes.push({
@@ -957,6 +984,7 @@ export async function runTick(ports: TickPorts, guildId: string, now: number): P
   }
   const postedCard = outcomes.some((o) => o.rule === 'post' && o.status === 'sent');
   outcomes.push(...(await runWeekPost(ports, state, config, now, postedCard)));
+  outcomes.push(...(await runPlanPost(ports, state, now)));
   outcomes.push(...(await runAssessment(ports, state, config, now)));
   outcomes.push(...(await runSurveys(ports, state, config, now)));
   return { outcomes };
@@ -1145,7 +1173,9 @@ async function runWeekPost(
   };
   let current: CoordinatorAction | undefined;
   try {
-    const state = postedCard ? await ports.source.load(loaded.guildId, now) : loaded;
+    const state = postedCard
+      ? await loadTickState(ports.source, loaded.guildId, now, ports.gameFlavor)
+      : loaded;
     const message = renderWeekPost(state, now, ports.links);
     const renderHash = hashMessage(message);
     current = state.actions.find(
@@ -1195,6 +1225,87 @@ async function runWeekPost(
       config,
       ports,
       { key: 'coordinator:week-post', step: WEEK_POST_RULE, error: detail },
+      now,
+    );
+    return [{ ...key, status: 'failed', detail }];
+  }
+}
+
+/**
+ * The weekly plan post (`planPost`, D5): from the week's post time, one message in the plan
+ * channel with the officers' plan and who's out of each guild raid left in the week, claimed once
+ * per week (`plan-post-<week>`), then edited whenever what it shows changes, until the next
+ * week's post time. One deleted in Discord is marked failed, so the next tick posts it again.
+ */
+async function runPlanPost(
+  ports: TickPorts,
+  state: TickState,
+  now: number,
+): Promise<TickOutcome[]> {
+  const { config } = state;
+  const channel = config.planPostChannelId ?? config.signupChannelId;
+  if (!config.planPost || !channel) return [];
+  const week = livePlanWeek(now, planClock(config, ports.timeZone));
+  const key = {
+    guildId: state.guildId,
+    eventId: PLAN_POST_EVENT_ID,
+    rule: planPostRule(week.week),
+    target: channel,
+  };
+  const plan = state.plans?.find((p) => p.week === week.week) ?? null;
+  const message = renderPlanPost({ week, plan, state, now, links: ports.links });
+  const renderHash = hashMessage(message);
+  const current = state.actions.find(
+    (a) =>
+      a.eventId === key.eventId &&
+      a.rule === key.rule &&
+      a.target === channel &&
+      a.status === 'sent' &&
+      a.discordMessageId,
+  );
+  try {
+    if (current?.discordMessageId) {
+      if (current.renderHash === renderHash) return [];
+      await ports.discord.edit(channel, current.discordMessageId, message);
+      await ports.store.setRenderHash(state.guildId, current.id, renderHash);
+      return [{ ...key, status: 'edited' }];
+    }
+    const claimed = await ports.store.claimAction(key, now, CLAIM_STALE_MS);
+    if (!claimed) return [];
+    try {
+      const sent = await ports.discord.post(channel, message);
+      const detail = plan ? 'with the plan' : 'no plan saved yet';
+      await ports.store.completeAction(
+        state.guildId,
+        claimed.action.id,
+        { status: 'sent', discordMessageId: sent.id, renderHash, detail },
+        now,
+      );
+      return [{ ...key, status: 'sent', detail }];
+    } catch (err) {
+      await ports.store.completeAction(
+        state.guildId,
+        claimed.action.id,
+        { status: 'failed', detail: describe(err) },
+        now,
+      );
+      throw err;
+    }
+  } catch (err) {
+    if (current && err instanceof DiscordRestError && err.code === 10008) {
+      await ports.store.completeAction(
+        state.guildId,
+        current.id,
+        { status: 'failed', detail: 'the post was deleted in Discord; reposting' },
+        now,
+      );
+      return [{ ...key, status: 'failed', detail: 'post deleted; it will be reposted' }];
+    }
+    const detail = describe(err);
+    await reportTickFailure(
+      config,
+      ports,
+      { key: 'coordinator:plan-post', step: 'plan-post', error: detail },
       now,
     );
     return [{ ...key, status: 'failed', detail }];

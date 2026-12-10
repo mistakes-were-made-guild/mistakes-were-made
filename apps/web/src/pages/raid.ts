@@ -15,6 +15,7 @@ import {
   accessOf,
   type CompRole,
   hasRoleTargets,
+  instanceLabel,
   type RaidAttendance,
   type RaidEvent,
   type RaidRecord,
@@ -37,6 +38,7 @@ import {
 } from '@vintage/ui-kit';
 import { characterLabel } from '../characters';
 import { preferredTimeZone } from '../dates';
+import { GAME_FLAVOR } from '../game-flavor';
 import { paragraphs } from '../guild-profile';
 import {
   type CompSuggest,
@@ -519,7 +521,7 @@ export class Page extends FASTElement {
   @volatile
   get placeLine(): string {
     const event = this.event;
-    return event ? [event.instance, playersLabel(event)].filter(Boolean).join(' · ') : '';
+    return event ? [instanceLabel(event), playersLabel(event)].filter(Boolean).join(' · ') : '';
   }
 
   /** The card's counts row, shown when the signups can't be read. */
@@ -532,7 +534,7 @@ export class Page extends FASTElement {
   @volatile
   get targets(): ReturnType<typeof targetsOf> | null {
     if (!this.event) return null;
-    const targets = targetsOf(this.event);
+    const targets = targetsOf(this.event, GAME_FLAVOR);
     return hasRoleTargets(targets) ? targets : null;
   }
 
@@ -742,6 +744,7 @@ export class Page extends FASTElement {
         ? rolesNeeded(
             this.event,
             this.signups.filter((s) => s.memberId !== this.meId),
+            GAME_FLAVOR,
           )
         : [];
   }

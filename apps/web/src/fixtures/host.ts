@@ -22,7 +22,11 @@ import {
   type TickPorts,
   type TickSource,
 } from '@vintage/coordinator/commands';
-import { WEEK_POST_EVENT_ID } from '@vintage/coordinator/contract';
+import {
+  PLAN_POST_EVENT_ID,
+  planLookback,
+  WEEK_POST_EVENT_ID,
+} from '@vintage/coordinator/contract';
 import {
   createFakeDiscord,
   createMemoryCoordinatorStore,
@@ -156,8 +160,9 @@ export function createFixtureHost(
         events: ticks,
         members,
         actions: await coordinator.listActions(g, {
-          eventIds: [...events.map((e) => e.id), WEEK_POST_EVENT_ID],
+          eventIds: [...events.map((e) => e.id), WEEK_POST_EVENT_ID, PLAN_POST_EVENT_ID],
         }),
+        plans: await coordinator.listWeeklyPlans(g, { from: planLookback(now) }),
       };
     },
   };
@@ -174,7 +179,7 @@ export function createFixtureHost(
     for (const id of ids) {
       const link = await armory.getLink(g, id);
       if (!link) continue;
-      const result = await fetchArmory(armoryClient, link.name, link.surname);
+      const result = await fetchArmory(armoryClient, link);
       await registry.execute(
         { name: 'armory-record', input: { linkId: id, slug: link.slug, result }, caller: system },
         deps,
