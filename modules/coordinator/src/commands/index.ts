@@ -21,6 +21,7 @@ import { runsWhole } from '../domain/kind-words';
 import { nonResponders, planTick } from '../domain/plan';
 import { buildImportString, hashMessage } from '../domain/render';
 import { command } from '../store';
+import { loadTickState } from '../tick';
 import { coordinatorPlanPreview, coordinatorPlanSet } from './plan-post';
 import { raidNightPoll } from './raid-night';
 
@@ -99,7 +100,7 @@ export const coordinatorStatus = command({
   input: z.object({}),
   handler: async (_input, { guildId, deps, now }) => {
     const at = now();
-    const state = await deps.tickSource.load(guildId, at);
+    const state = await loadTickState(deps.tickSource, guildId, at, deps.gameFlavor);
     const due = planTick(state, at, (tick) =>
       hashMessage(renderSignupPost(tick, state.members, { attendance: state.config.attendance })),
     );
@@ -287,7 +288,7 @@ export const coordinatorTestDm = command({
   mutation: true,
   input: z.object({}),
   handler: async (_input, { caller, guildId, deps, now, brand }) => {
-    const state = await deps.tickSource.load(guildId, now());
+    const state = await loadTickState(deps.tickSource, guildId, now(), deps.gameFlavor);
     const member = caller.memberId
       ? state.members.find((m) => m.memberId === caller.memberId)
       : undefined;
@@ -325,7 +326,7 @@ export const coordinatorRemindNow = command({
   input: z.object({ eventId: z.string().min(1), memberId: z.string().min(1) }),
   handler: async ({ eventId, memberId }, { guildId, deps, now }) => {
     const at = now();
-    const state = await deps.tickSource.load(guildId, at);
+    const state = await loadTickState(deps.tickSource, guildId, at, deps.gameFlavor);
     const tick = state.events.find((t) => t.event.id === eventId);
     if (!tick) {
       return error('RAID_NOT_UPCOMING', `No upcoming open or locked raid ${eventId}`, {
@@ -426,7 +427,7 @@ export const addonImportGet = command({
   input: z.object({ eventId: z.string().min(1), subRaid: z.number().int().min(1).optional() }),
   handler: async ({ eventId, subRaid }, { guildId, deps, now }) => {
     const at = now();
-    const state = await deps.tickSource.load(guildId, at);
+    const state = await loadTickState(deps.tickSource, guildId, at, deps.gameFlavor);
     const tick = state.events.find((t) => t.event.id === eventId);
     if (!tick) {
       return error('RAID_NOT_UPCOMING', `No upcoming open or locked raid ${eventId}`, {
