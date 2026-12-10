@@ -144,4 +144,5 @@ brief: original art in the spirit of WoW key art, not traced from Blizzard's; Vi
 (subject and weight right, the left ~45% dark and low-detail for the headline and buttons, the left
 and bottom edges falling off to the canvas `#14110D`); the brand's bone, tan and ink with the venom
 green held back so the tan buttons and wipe red still read. The goblin's bandage and arrows echo the
-emblem. When the raid changes, make a new pair to the same brief and keep each under 250 kB.
+emblem. It was then repainted to match Vintage's hero: oil-paint brushwork with no ink outlines,
+worn armor, smoke and embers, and all five of Ula'tek's heads. When the raid changes, make a new pair to the same brief and keep each under 250 kB.
