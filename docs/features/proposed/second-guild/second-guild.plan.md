@@ -91,8 +91,46 @@ and B3 starts with a production backup (docs/operations/production.md).
 
 **B1 status (2026-12-09):** 🚧 built and tested, not merged or deployed. `flavorData(flavor)` in
 `libs/wow-data`; `deps.gameFlavor` from `VINTAGE_GAME_FLAVOR` (Convex), `VITE_GAME_FLAVOR` (web,
-build time), and `commandsFor(flavor)` at slash-command registration. Buff spells stay
-Forever-only until B5's retail catalog.
+build time), and `commandsFor(flavor)` at slash-command registration. Buff spells are per
+flavor since B5.
+
+**B2–B3 status (2026-12-09):** ✅ merged (#510). The Blizzard client
+takes a flavor (retail namespaces `profile-{r}`/`static-{r}`/`dynamic-{r}`, realm paths, the
+retail armory URL) and a `CharacterRef` with a surname or a realm; `BLIZZARD_GUILD_REALM` reaches
+modules as `deps.guildRealm`; retail professions keep the newest skill tier; Battle.net sign-in
+keeps realm characters. Identity characters and armory links, roster entries and Battle.net
+characters carry an optional `realm`; slugs, insights owner matching and the ui-kit forms are
+realm-aware (realm fields show on retail only). Every schema change is an added optional field,
+so Forever rows need no backfill and there is nothing to narrow yet. Not checked live against
+retail. Left out: storing the profile's realm on a link, and keying insights findings by realm.
+
+**B4 status (2026-12-09):** 🚧 built and tested, not merged or deployed. Raids come from
+`raidsFor(flavor)` (progress contract): Forever's launch raids unchanged, retail's from
+`RETAIL_RAID_CATALOG` in `libs/wow-data`, written by `pnpm raids:retail` from Blizzard's journal.
+No Blizzard credentials were at hand, so the committed catalog is **hand-seeded and needs a
+refresh**: Midnight's three raid names, no bosses (the fetcher and parser are tested against a
+made-up journal fixture). `raidId` is a string; kills, events and schedules take an optional
+`difficulty`, the ledger tallies first kills per difficulty, `mythic-plus` events (retail only)
+take a `keystoneLevel`, retail raids allow 10–30 players (Mythic 20), and signups and attendance
+rows take `characterRealm` (attendance fills it from `Name-Realm`; signups are a follow-up now that B3 has landed). The
+officers' progress desk picks a difficulty; Discord and web event forms don't yet, and
+raid-night polls stay on the four Forever kinds.
+
+**B5 status (2026-12-09):** 🚧 built and tested, not merged or deployed. wow-data holds
+`RETAIL_RAID_BUFFS` and retail's spell tooltips (`RETAIL_SPELLS`, from Wowhead's retail tooltip
+API by `fetch-wowhead-spells.mjs --retail`; every id checked to answer with its name). The
+catalog: Arcane Intellect, Power Word: Fortitude, Battle Shout, Mark of the Wild, Skyfury and
+Blessing of the Bronze; the debuffs Mystic Touch, Chaos Brand and Hunter's Mark; Bloodlust
+(shaman, mage, evoker) and a battle res (druid, death knight, warlock, paladin). The six buffs,
+Bloodlust and the battle res steer the comp; the debuffs are shown. Default targets: Mythic 20
+is 2 tanks, 4 healers, 14 dps; flex raids take 2 tanks and a healer per 5 players, at least 2,
+so every size from 10 to 30 has a default. Retail has no party priorities, so groups go by role.
+The flavor reaches comp-solver as an argument: `deps.gameFlavor` in raids and site, the
+coordinator's `TickEvent.flavor` (stamped at load), `GAME_FLAVOR` in apps/api and the web.
+Forever's targets, buffs and posts are unchanged (pinned by tests). Left out as unsure: a
+hunter's Primal Rage (needs the right pet), Devotion Aura's retail reach, Atrophic Poison, and
+Healthstones. #507's wording fixes are in the same change; the other places that still
+capitalize a class id by hand are #518.
 
 ### D. Opt-out attendance (Vintage, a guild setting in data)
 
@@ -106,6 +144,14 @@ A coordinator setting `attendance: 'signup' | 'opt-out'`, saved with `coordinato
 | D3 | Absences (the existing feature) become the main input, including a single date ("out Friday"). They replace MWM's absence forum |
 | D4 | Officers set the night's 20 and the bench (the existing Standby and bench). Attendance credits the bench as today |
 | D5 | Weekly plan post: the officers' plan text plus who's out, posted on a set day (MWM posts on Wednesdays) |
+
+**D5 status (2026-12-09):** 🚧 built and tested, not merged or deployed. `coordinator-plan-set`
+(officer) saves a week's plan, `coordinator-plan-preview` (leader) shows the post without
+sending it, and `coordinator-config-set` gains `planPost` (off by default, so Vintage sees no
+change), `planPostDay`, `planPostTime`, `planPostTimeZone`, and `planPostChannelId`. The tick
+posts once per week at that time and edits the post as the plan or absences change. MWM sets
+`planPost: true, planPostDay: "wed"`. The site has no editor for it yet (#516; see the
+[opt-out-attendance](../../active/opt-out-attendance/opt-out-attendance.plan.md) follow-ups).
 
 ### C. MWM deployment (MWM repo and consoles)
 

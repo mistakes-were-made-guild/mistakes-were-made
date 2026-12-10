@@ -2,11 +2,12 @@
 
 import type { RaidPart, RoleTargets, SignupStatus } from '@vintage/comp-solver';
 import type { RaidId } from '@vintage/progress/contract';
-import type { Role, WowClass } from '@vintage/wow-data';
+import type { RaidDifficulty, Role, WowClass } from '@vintage/wow-data';
 import { type EventKind, kindOf } from './domain/kinds';
 
 export {
   BUFFS,
+  buffsFor,
   type CompResult,
   DEFAULT_PARTY_PRIORITIES,
   dpsTargetOf,
@@ -92,12 +93,19 @@ export {
   type EventKind,
   eventTemplate,
   hasRoleTargets,
+  instanceLabel,
   instanceOptional,
+  KEYSTONE_LEVEL_MAX,
+  KEYSTONE_LEVEL_MIN,
   KIND_LABELS,
   KIND_SIZES,
+  keystoneLevelSchema,
+  kindInFlavor,
   kindNoun,
   kindOf,
   kindRules,
+  kindSizes,
+  kindsFor,
   MAX_EVENT_SIZE,
   sizeFits,
   sizeLabel,
@@ -107,6 +115,7 @@ export {
 } from './domain/kinds';
 export {
   BUILT_IN_RAID_TYPES,
+  builtInRaidTypes,
   findRaidType,
   findRaidTypeById,
   mergeRaidTypes,
@@ -116,8 +125,9 @@ export {
   type RaidType,
   type RaidTypeRecord,
   raidTypeKey,
+  raidTypeSizes,
 } from './domain/raid-types';
-export { nextOccurrence } from './domain/recurrence';
+export { nextOccurrence, type WallClock, zonedTime } from './domain/recurrence';
 export {
   generateShortCode,
   isValidShortCode,
@@ -227,6 +237,10 @@ export interface Schedule {
    * a night of one raid.
    */
   parts?: RaidPart[] | null;
+  /** A retail raid's difficulty, copied to each raid; null or absent for none (every Forever event). */
+  difficulty?: RaidDifficulty | null;
+  /** A Mythic+ run's keystone level, copied to each run; null or absent for other kinds. */
+  keystoneLevel?: number | null;
 }
 
 /**
@@ -311,6 +325,13 @@ export interface RaidEvent {
    * Null or absent for one raid. Changing the raid type, instance, or size by hand clears them.
    */
   parts?: RaidPart[] | null;
+  /**
+   * A retail raid's difficulty (Mythic, Heroic…), which also sets its sizes (Mythic is 20);
+   * null or absent for none, as on every Forever event. Surfaces show it with `instanceLabel`.
+   */
+  difficulty?: RaidDifficulty | null;
+  /** A Mythic+ run's keystone level (+2 and up); null or absent for every other kind. */
+  keystoneLevel?: number | null;
 }
 
 /** The longest raid or schedule notes, in characters. */
@@ -337,6 +358,11 @@ export interface Signup {
   characterId: string;
   /** Character snapshot at signup time, so posts and comp don't need identity lookups. */
   characterName: string;
+  /**
+   * The character's realm at signup time, when the guild's game has realms and the character
+   * records one (retail); null or absent otherwise, as on every Forever signup.
+   */
+  characterRealm?: string | null;
   class: WowClass;
   spec: string;
   role: Role;
@@ -557,6 +583,12 @@ export interface RaidAttendance {
    * record.
    */
   subRaid?: number | null;
+  /**
+   * The character's realm: the export's `Name-Realm`, else the matched signup's. Null or absent
+   * when neither says: the game leaves out the realm of everyone on the exporter's own realm, and
+   * Forever signups carry none, so on Forever only cross-realm members get one.
+   */
+  characterRealm?: string | null;
 }
 
 /** One person's attendance before it is stored. */
@@ -609,7 +641,7 @@ export interface ExportKill {
   encounterId: number | null;
   /** UTC epoch ms of the night's first kill of it. */
   killedAt: number;
-  /** The launch raid and boss it matched by id or name; both null when it matched none. */
+  /** The guild's raid and boss it matched by id or name; both null when it matched none. */
   raidId: RaidId | null;
   bossId: string | null;
 }

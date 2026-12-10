@@ -4,7 +4,6 @@ import { type Caller, type CommandResult, commandsFor } from '@vintage/guild-kit
 import type { GuildRank } from '@vintage/identity/contract';
 import type { Poll, Survey } from '@vintage/polls/contract';
 import type {
-  EventKind,
   LateMinutes,
   RaidAccess,
   RaidEvent,
@@ -21,7 +20,9 @@ import type {
   CoordinatorAction,
   CoordinatorConfig,
   RaidNight,
+  RaidNightKind,
   RaidNightOutcome,
+  WeeklyPlan,
 } from './contract';
 
 export interface ActionKey {
@@ -77,6 +78,17 @@ export interface CoordinatorStore {
     patch: Partial<Pick<RaidNight, 'outcome' | 'raidEventId' | 'detail'>>,
   ): Promise<RaidNight>;
 
+  /** The officers' weekly plans for weeks on or after `from` (`YYYY-MM-DD`), oldest first. */
+  listWeeklyPlans(guildId: string, filter?: { from?: string }): Promise<WeeklyPlan[]>;
+  /** Save one week's plan text, or clear it with null (then it returns null). */
+  setWeeklyPlan(
+    guildId: string,
+    week: string,
+    text: string | null,
+    updatedBy: string | null,
+    now: number,
+  ): Promise<WeeklyPlan | null>;
+
   /** Last announced member state for `#leads` change-feed diffing (optional on legacy stores). */
   listAnnouncedState?(guildId: string, eventIds: string[]): Promise<AnnouncedMemberState[]>;
   upsertAnnouncedState?(rows: AnnouncedMemberState[]): Promise<void>;
@@ -116,6 +128,11 @@ export interface TickEvent {
   away?: TickAway[];
   /** Guild-raid members whose weekly rule marks this night as late (no signup yet). */
   usuallyLate?: TickUsuallyLate[];
+  /**
+   * The deployment's game, stamped from `gameFlavor` when the state loads (`loadTickState`), so
+   * every comp and card reads its role targets, raid buffs, and spec roles. Absent: `forever`.
+   */
+  flavor?: GameFlavor;
 }
 
 /** A drop as the raid summary shows it; apps/api reads it from the loot module. */
@@ -168,6 +185,11 @@ export interface TickState {
    * Absent on legacy sources; empty array means no rows seeded yet.
    */
   announced?: AnnouncedMemberState[];
+  /**
+   * The officers' weekly plans from about a week back on (`PLAN_LOOKBACK_DAYS`), for the weekly
+   * plan post. Absent means none (sources that predate it).
+   */
+  plans?: WeeklyPlan[];
 }
 
 /** Reads raids, identity, and the coordinator's log. apps/api adapts this over the stores. */
@@ -203,6 +225,8 @@ export interface CoordinatorDeps {
   tickSource: TickSource;
   scheduler: TickScheduler;
   coordinatorPolls: CoordinatorPolls;
+  /** The deployment's game (`VINTAGE_GAME_FLAVOR`): which raid sizes a poll allows. Default forever. */
+  gameFlavor?: GameFlavor;
 }
 
 /** What a tick does to Discord. */
@@ -251,7 +275,7 @@ export interface CoordinatorRaids {
     raid: {
       name: string;
       instance: string;
-      kind: EventKind;
+      kind: RaidNightKind;
       access?: RaidAccess;
       size: number | null;
       roleTargets: RoleTargets | null;
@@ -292,6 +316,11 @@ export interface TickPorts {
   decisions?: DecisionsPort | null;
   /** Where server events link to: the signup card (needs the Discord server id), else the site. */
   links?: { discordGuildId: string | null; siteUrl: string | null };
+  /**
+   * The guild's default IANA zone (`VINTAGE_DEFAULT_TIME_ZONE`): the weekly plan post's clock
+   * when its config names none. Absent: raids' fallback zone.
+   */
+  timeZone?: string;
   /** The deployment's game: which classes the weekly assessment suggests. Default `forever`. */
   gameFlavor?: GameFlavor;
   /** The site's recruiting needs, for the weekly assessment (#130). Absent: none listed. */

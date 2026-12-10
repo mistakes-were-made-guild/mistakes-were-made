@@ -1,5 +1,33 @@
 import { z } from 'zod';
+import { RETAIL_SPELLS } from './retail-spells.generated';
+import { SPELLS, type SpellTooltip } from './spells';
 
+export {
+  buildRaidCatalog,
+  expansionRaids,
+  type JournalInstance,
+  type JournalRef,
+  latestExpansion,
+  parseJournalEncounter,
+  parseJournalInstance,
+  renderRaidCatalogModule,
+} from './journal';
+export {
+  type CatalogBoss,
+  type CatalogRaid,
+  catalogSlug,
+  DIFFICULTY_LABELS,
+  DIFFICULTY_SHORT,
+  difficultyTally,
+  isRaidDifficulty,
+  RAID_DIFFICULTIES,
+  type RaidCatalog,
+  type RaidDifficulty,
+  raidDifficultySchema,
+} from './raid-catalog';
+export { RETAIL_RAID_BUFFS, type RetailRaidBuff } from './retail-buffs';
+export { RETAIL_RAID_CATALOG } from './retail-raids.generated';
+export { RETAIL_SPELLS } from './retail-spells.generated';
 export { SPELLS, type SpellTooltip, spellIconUrl } from './spells';
 
 /**
@@ -208,6 +236,8 @@ export interface FlavorData {
   maxLevel: number;
   /** Wowhead's path for this game: `/forever/` for Forever, `/` for retail. */
   wowheadPath: string;
+  /** Tooltips of the buff spells the raid board shows, keyed by the flavor's spell ids. */
+  spells: Readonly<Record<number, SpellTooltip>>;
 }
 
 function iconsFor(classes: ClassSpecs): FlavorData['specIcons'] {
@@ -240,6 +270,7 @@ const FOREVER: FlavorData = {
   },
   maxLevel: 60,
   wowheadPath: '/forever/',
+  spells: SPELLS,
 };
 
 const RETAIL: FlavorData = {
@@ -265,6 +296,7 @@ const RETAIL: FlavorData = {
   },
   maxLevel: 90,
   wowheadPath: '/',
+  spells: RETAIL_SPELLS,
 };
 
 const FLAVORS: Readonly<Record<GameFlavor, FlavorData>> = { forever: FOREVER, retail: RETAIL };
@@ -322,6 +354,15 @@ export function specIcon(wowClass: string, spec: string): string | null {
   return Object.hasOwn(icons, spec) ? icons[spec]! : `classicon_${wowClass}`;
 }
 
+/** A buff spell's tooltip in the flavor's game, or null when the flavor has no such spell. */
+export function spellTooltip(
+  spellId: number,
+  flavor: GameFlavor = DEFAULT_GAME_FLAVOR,
+): SpellTooltip | null {
+  const { spells } = FLAVORS[flavor];
+  return Object.hasOwn(spells, spellId) ? spells[spellId]! : null;
+}
+
 /** A Wowhead page in the flavor's game: `wowheadUrl('item=19019')`. */
 export function wowheadUrl(path: string, flavor: GameFlavor = DEFAULT_GAME_FLAVOR): string {
   return `https://www.wowhead.com${FLAVORS[flavor].wowheadPath}${path.replace(/^\/+/, '')}`;
@@ -364,5 +405,32 @@ export function normalizeCharacterName(name: string): string {
     .trim()
     .split(/\s+/)
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+    .join(' ');
+}
+
+/**
+ * A retail realm as a member types it ("Area 52", "Kel'Thuzad") or as Blizzard slugs it
+ * (`area-52`). WoW: Forever has no realms. Store it as `realmSlug`.
+ */
+export const realmSchema = z
+  .string()
+  .trim()
+  .regex(/^[\p{L}\p{N}][\p{L}\p{N}'’ -]{0,47}$/u, 'a realm name, like Terenas or Area 52');
+
+/** A realm's slug, the way Blizzard builds them: `Area 52` → `area-52`, `Kel'Thuzad` → `kelthuzad`. */
+export function realmSlug(realm: string): string {
+  return realm
+    .trim()
+    .toLocaleLowerCase('en-US')
+    .replace(/['’]/g, '')
+    .replace(/[\s-]+/g, '-');
+}
+
+/** A realm slug for people: `area-52` → "Area 52". Apostrophes are lost in the slug. */
+export function realmLabel(slug: string): string {
+  return slug
+    .split('-')
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(' ');
 }
