@@ -14,6 +14,8 @@
 | `mwm-logo.webp` | 1200×671, transparent | The wordmark for the website (header, hero) |
 | `mwm-patch-avatar.png` | 1024×1024 | Avatar of Patch, the Discord bot. The whole emblem sits inside Discord's circular crop |
 | `mwm-discord-banner.png` | 680×240 | Discord app banner. The wordmark sits right of center, clear of the avatar |
+| `mwm-hero.webp` | 1942×809 | Home hero (`VITE_HERO_ART`): The Venomous Abyss moments after a wipe, a bandaged goblin still standing as the boss looms. Subject right, dark left for the text |
+| `mwm-hero-phone.webp` | 1000×1250 | The hero on phones (`VITE_HERO_ART_PHONE`), dark at the top |
 | `apps/web/public/icon-32.png`, `icon-64.png` | | Tab icons: the skull alone on a dark rounded tile |
 | `apps/web/public/icon-192.png`, `icon-512.png` | | The whole sticker, transparent |
 | `apps/web/public/apple-touch-icon.png` | 180×180 | The sticker on the dark canvas (iOS rounds the corners) |
@@ -134,3 +136,13 @@ Those files carried faint speckle in the "transparent" background (about 98,000 
 alpha 1 to 60 noise in the emblem, 25,000 in the wordmark). Cleaning keeps the one connected
 piece of art with its anti-aliased edge, zeroes everything else, and gives the edge pixels the
 outline's color so nothing halos on dark. The originals are not in the repo.
+
+## Hero art
+
+Generated 2026-12-10 with Gemini (version 2 of 4 drafts) for Season 2's raid, The Venomous Abyss. The
+brief: original art in the spirit of WoW key art, not traced from Blizzard's; Vintage's hero layout
+(subject and weight right, the left ~45% dark and low-detail for the headline and buttons, the left
+and bottom edges falling off to the canvas `#14110D`); the brand's bone, tan and ink with the venom
+green held back so the tan buttons and wipe red still read. The goblin's bandage and arrows echo the
+emblem. It was then repainted to match Vintage's hero: oil-paint brushwork with no ink outlines,
+worn armor, smoke and embers, and all five of Ula'tek's heads. When the raid changes, make a new pair to the same brief and keep each under 250 kB.
