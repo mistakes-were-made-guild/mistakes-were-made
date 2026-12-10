@@ -14,6 +14,7 @@
 | `mwm-logo.webp` | 1200×671, transparent | The wordmark for the website (header, hero) |
 | `mwm-patch-avatar.png` | 1024×1024 | Avatar of Patch, the Discord bot. The whole emblem sits inside Discord's circular crop |
 | `mwm-discord-banner.png` | 680×240 | Discord app banner. The wordmark sits right of center, clear of the avatar |
+| `mwm-patch-portrait.webp` | 640×640, transparent | Patch beside the site's news ("From Patch", `VITE_BOT_ART`): the emblem, trimmed and centered |
 | `mwm-hero.webp` | 1942×809 | Home hero (`VITE_HERO_ART`): The Venomous Abyss moments after a wipe, a bandaged goblin still standing as the boss looms. Subject right, dark left for the text |
 | `mwm-hero-phone.webp` | 1000×1250 | The hero on phones (`VITE_HERO_ART_PHONE`), dark at the top |
 | `apps/web/public/icon-32.png`, `icon-64.png` | | Tab icons: the skull alone on a dark rounded tile |
