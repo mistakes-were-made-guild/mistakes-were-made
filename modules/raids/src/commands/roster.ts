@@ -1,6 +1,6 @@
 import { type Caller, error, success } from '@vintage/guild-kit';
 import type { GuildRank } from '@vintage/identity/contract';
-import { CLASSES, roleFor } from '@vintage/wow-data';
+import { classSpecs, DEFAULT_GAME_FLAVOR, roleFor } from '@vintage/wow-data';
 import { z } from 'zod';
 import {
   describeOverSizeGroups,
@@ -39,6 +39,18 @@ async function liveSignup(deps: RaidsDeps, guildId: string, signupId: string) {
 const declined = (signup: Signup) =>
   error('SIGNUP_DECLINED', `${signup.characterName} declined this raid`, {
     suggestion: 'They need to change their answer (or a raid leader can with signup-set) first',
+    retryable: false,
+  });
+
+/**
+ * Opt-out attendance re-adds a removed implicit signup on the next tick, so removing one would
+ * not last: the member's own answer, or an absence, is what takes them out.
+ */
+const countedIn = (signup: Signup) =>
+  error('SIGNUP_IMPLICIT', `${signup.characterName} is counted in, not signed up`, {
+    suggestion:
+      'Set them out instead (signup-set declined), or add an absence for them; removing them ' +
+      'would only last until the next tick',
     retryable: false,
   });
 
@@ -443,9 +455,10 @@ export const rosterSpec = command({
     // Their own spec is the same as no roster spec: back as signed up.
     const target = spec === null || spec === signup.spec ? null : spec;
     if (target === null) return asSignedUp(deps, guildId, signup, by, now());
-    const role = roleFor(signup.class, target);
+    const flavor = deps.gameFlavor ?? DEFAULT_GAME_FLAVOR;
+    const role = roleFor(signup.class, target, flavor);
     if (role === undefined) {
-      const specs = Object.keys(CLASSES[signup.class]).map(specWords).join(', ');
+      const specs = Object.keys(classSpecs(signup.class, flavor)).map(specWords).join(', ');
       return error('INVALID_SPEC', `"${target}" is not a ${signup.class} spec`, {
         suggestion: `Pick one of ${specs}, or null to play them as they signed up`,
         retryable: false,
@@ -489,6 +502,7 @@ export const rosterRemove = command({
     const found = await liveSignup(deps, guildId, signupId);
     if (found.failure) return found.failure;
     const { signup, event } = found;
+    if (signup.implicit) return countedIn(signup);
     if (dryRun) {
       return success(
         { willRemove: signup },

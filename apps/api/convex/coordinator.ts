@@ -14,6 +14,7 @@ import {
 import { createDiscordRest } from '@vintage/discord-kit';
 import { STARTER_RECRUITING } from '@vintage/site/contract';
 import { v } from 'convex/values';
+import { GAME_FLAVOR } from '../src/game-flavor';
 import { describeError } from '../src/ops-alerts';
 import { components, internal } from './_generated/api';
 import {
@@ -209,6 +210,24 @@ export const draft = internalMutation({
   },
 });
 
+/**
+ * Opt-out attendance: signup-implicit-sync as the system caller for one guild raid, counting the
+ * expected members in. `changed` tells the tick to read the raid again before planning.
+ */
+export const syncImplicit = internalMutation({
+  args: { eventId: v.string(), memberIds: v.array(v.string()) },
+  handler: async (ctx, { eventId, memberIds }) => {
+    const result = await runSystemCommand(ctx, 'signup-implicit-sync', { eventId, memberIds });
+    if (!result.success) throw new Error(`signup-implicit-sync failed: ${result.error?.message}`);
+    const { added, updated, removed } = result.data as {
+      added: string[];
+      updated: string[];
+      removed: string[];
+    };
+    return { changed: added.length + updated.length + removed.length > 0 };
+  },
+});
+
 export const claim = internalMutation({
   args: {
     guildId: v.string(),
@@ -306,6 +325,7 @@ function discordPorts(token: string, discordGuildId: string | undefined): Coordi
 /** The tick's ports over Convex and the Discord REST API; the test DMs share them. */
 function tickPorts(ctx: ActionCtx, token: string): TickPorts {
   return {
+    gameFlavor: GAME_FLAVOR,
     store: {
       getConfig: (guildId) => ctx.runQuery(internal.coordinator.config, { guildId }),
       setConfig: () => Promise.reject(new Error('a tick never changes config')),
@@ -365,6 +385,8 @@ function tickPorts(ctx: ActionCtx, token: string): TickPorts {
       draft: async (_guildId, eventId) => {
         await ctx.runMutation(internal.coordinator.draft, { eventId });
       },
+      syncImplicit: (_guildId, eventId, memberIds) =>
+        ctx.runMutation(internal.coordinator.syncImplicit, { eventId, memberIds }),
       createForRaidNight: (guildId, raidNightId, raid, detail) =>
         ctx.runMutation(internal.coordinator.createForRaidNight, {
           guildId,
