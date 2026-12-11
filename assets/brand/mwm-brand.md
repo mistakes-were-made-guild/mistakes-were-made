@@ -42,6 +42,8 @@ theme needs. Sampled values are marked.
 | bone-400 | `#B5A896` | Muted bone. Secondary text on dark |
 | **tan-300** | `#F3C38C` | Sampled: the bandage. Focus ring and highlights on dark |
 | tan-400 | `#E0AE6E` | Between the bandage and the shading. Links and accent text on dark |
+| venom-400 | `#8FBF4A` | Sampled: the venom pool in the hero art. Primary buttons on dark |
+| venom-700 | `#3D6B1E` | The pool darkened for parchment. Primary buttons on light |
 | **tan-500** | `#D19A55` | Sampled: skull shading (the wordmark's letter shading is `#C8934D`). The brand gold: buttons on dark, decoration on light |
 | tan-700 | `#7A4E1C` | The arrow shafts, darkened. Gold text and buttons on light |
 | **ink-975** | `#0A0A0C` | Sampled: the linework and wordmark fill. Sunken surfaces on dark |
@@ -54,75 +56,75 @@ theme needs. Sampled values are marked.
 | red-300 | `#F0705A` | Accent, **not in the art**. Wipe red, for the Horde: danger, declined, the second accent on dark |
 | red-600 | `#A62F1A` | The accent on light: links, primary buttons, danger |
 
-The art has three colors, so the accent is a proposal. Red fits a Horde guild named after its
+The art has three colors, so the accent is our choice. Red fits a Horde guild named after its
 wipes, and it sits well beside the tan. Use it sparingly: the brand is bone, tan and black.
 
-## Proposed theme mapping
+## Theme mapping
 
-For the two themes in `libs/design-tokens` (`vintage-dark`, `vintage-parchment`). Nothing in
-`libs/design-tokens` changes yet. This waits for the per-guild theme override.
+Vintage's site takes a guild's colors as data. Officers set them on the **Theme** tab in the
+officers' quarters, or an agent runs the `guild-theme-set` command, which is officer only. The
+colors take effect on the next page load, before the first paint. Three roles change per theme:
 
-| Token role | Dark | Light ("bone") |
-|---|---|---|
-| `surface.canvas` | ink-950 `#14110D` | bone-100 `#FFF1D2` |
-| `surface.raised` | ink-800 `#26201A` | bone-50 `#FFF8E8` |
-| `surface.sunken` | ink-975 `#0A0A0C` | bone-200 `#F1DFB8` |
-| `surface.inverse` | bone-100 `#FFF1D2` | ink-950 `#14110D` |
-| `text.primary` | bone-100 `#FFF1D2` | ink-900 `#1C1813` |
-| `text.secondary` | bone-400 `#B5A896` | ink-500 `#5E4F3D` |
-| `text.inverse` | ink-900 `#1C1813` | bone-100 `#FFF1D2` |
-| `text.accent` | tan-400 `#E0AE6E` | red-600 `#A62F1A` |
-| `accent.primary` / `accent.contrast` | tan-500 `#D19A55` / ink-950 `#14110D` | red-600 `#A62F1A` / bone-50 `#FFF8E8` |
-| `accent.secondary` / `accent.on-secondary` | red-300 `#F0705A` / ink-950 `#14110D` | tan-700 `#7A4E1C` / bone-50 `#FFF8E8` |
-| `border.default` | ink-700 `#3A3128` | `#1C181333` |
-| `border.strong` | ink-600 `#6B5B48` | ink-500 `#5E4F3D` |
-| `focus.ring` | tan-300 `#F3C38C` | red-600 `#A62F1A` |
-| `feedback.danger` | red-300 `#F0705A` | red-600 `#A62F1A` |
-| `feedback.success` | `#6FCF5A` (unchanged) | `#2E6B1F` (unchanged) |
-| `logo.ink` / `logo.paper` | ink-975 `#0A0A0C` / bone-100 `#FFF1D2` | the same |
+| Role | What it colors | Dark | Light |
+|---|---|---|---|
+| Accent | Primary buttons, the focus ring | venom-400 `#8FBF4A` | venom-700 `#3D6B1E` |
+| Highlight | Highlighted words, links | tan-400 `#E0AE6E` | red-600 `#A62F1A` |
+| Secondary | The second accent (badges, the tags beside it) | red-300 `#F0705A` | tan-700 `#7A4E1C` |
 
-`meta name="theme-color"` and the first-paint colors in `apps/web/index.html` would follow the
-canvas and primary text: `#14110D` / `#FFF1D2` on dark, `#FFF1D2` / `#1C1813` on light.
+The site derives the rest:
 
-On the light theme the sticker's cream outline is the canvas color, so the art sits on the page
-without a visible edge. That is intended. Role, sign-up, item-quality and class colors keep
-Vintage's values: they are game facts or were already tuned for contrast.
+- The button label is the canvas color or the text color, whichever reads better on both the button and its hover.
+- The hover is the accent mixed 15% toward the text color.
+- The focus ring follows the accent.
+
+Buttons take the venom green of the pool in the hero art, and highlighted words stay the bandage
+tan (dark) or the banner red (light), so a button never matches the title. The input, as set
+on 2026-12-10:
+
+```json
+{"dark":{"accent":"#8fbf4a","highlight":"#e0ae6e","secondary":"#f0705a"},"light":{"accent":"#3d6b1e","highlight":"#a62f1a","secondary":"#7a4e1c"}}
+```
+
+`guild-theme-set` with `{}` resets to Vintage's colors.
+
+**Surfaces and text stay Vintage's.** The site keeps its plum dark theme (canvas `#100F15`, card
+`#23222C`) and its parchment light theme (canvas `#F3EAD7`, card `#FAF5EA`). The command can't
+change surfaces, text, borders or the feedback colors, so the bone and ink surfaces proposed
+earlier are not used. Role, sign-up, item-quality and class colors keep Vintage's values.
 
 ### Contrast (WCAG 2.1)
 
-Text pairs need 4.5:1. Every pair below passes; most pass AAA (7:1).
+Every pair is measured on Vintage's surfaces, and `guild-theme-set` refuses any pair that fails.
+Text needs 4.5:1; the button and focus ring against the page need 3:1 (non-text). Every pair
+passes AA, and most pass AAA (7:1).
 
-| Theme | Text | On | Ratio |
-|---|---|---|---|
-| Dark | `text.primary` `#FFF1D2` | canvas `#14110D` | 16.8 |
-| Dark | `text.primary` `#FFF1D2` | raised `#26201A` | 14.4 |
-| Dark | `text.primary` `#FFF1D2` | sunken `#0A0A0C` | 17.7 |
-| Dark | `text.secondary` `#B5A896` | canvas `#14110D` | 8.1 |
-| Dark | `text.secondary` `#B5A896` | raised `#26201A` | 6.9 |
-| Dark | `text.accent` `#E0AE6E` | canvas `#14110D` | 9.4 |
-| Dark | `text.accent` `#E0AE6E` | raised `#26201A` | 8.0 |
-| Dark | `accent.contrast` `#14110D` | `accent.primary` `#D19A55` | 7.6 |
-| Dark | `accent.on-secondary` `#14110D` | `accent.secondary` `#F0705A` | 6.4 |
-| Dark | `feedback.danger` `#F0705A` | canvas `#14110D` | 6.4 |
-| Dark | `feedback.danger` `#F0705A` | raised `#26201A` | 5.5 |
-| Dark | `feedback.success` `#6FCF5A` | raised `#26201A` | 8.2 |
-| Dark | `text.inverse` `#1C1813` | inverse `#FFF1D2` | 15.8 |
-| Light | `text.primary` `#1C1813` | canvas `#FFF1D2` | 15.8 |
-| Light | `text.primary` `#1C1813` | raised `#FFF8E8` | 16.7 |
-| Light | `text.primary` `#1C1813` | sunken `#F1DFB8` | 13.4 |
-| Light | `text.secondary` `#5E4F3D` | canvas `#FFF1D2` | 7.1 |
-| Light | `text.secondary` `#5E4F3D` | sunken `#F1DFB8` | 6.0 |
-| Light | `text.accent` `#A62F1A` | canvas `#FFF1D2` | 6.2 |
-| Light | `text.accent` `#A62F1A` | sunken `#F1DFB8` | 5.3 |
-| Light | `accent.contrast` `#FFF8E8` | `accent.primary` `#A62F1A` | 6.5 |
-| Light | `accent.on-secondary` `#FFF8E8` | `accent.secondary` `#7A4E1C` | 6.8 |
-| Light | `feedback.success` `#2E6B1F` | canvas `#FFF1D2` | 5.8 |
-| Light | `feedback.success` `#2E6B1F` | sunken `#F1DFB8` | 4.9 |
-| Light | `text.inverse` `#FFF1D2` | inverse `#14110D` | 16.8 |
+| Theme | Pair | Foreground | Background | Ratio |
+|---|---|---|---|---|
+| Dark | Button text on the button | `#100F15` | `#8FBF4A` | 8.83 |
+| Dark | Button text on hover | `#100F15` | `#9FC762` | 9.83 |
+| Dark | Button and focus ring against the page | `#8FBF4A` | `#100F15` | 8.83 |
+| Dark | Highlighted words on the page | `#E0AE6E` | `#100F15` | 9.49 |
+| Dark | Highlighted words on a card | `#E0AE6E` | `#23222C` | 7.82 |
+| Dark | Text on the second accent | `#100F15` | `#F0705A` | 6.51 |
+| Dark | Second accent as text on the page | `#F0705A` | `#100F15` | 6.51 |
+| Dark | Second accent as text on a card | `#F0705A` | `#23222C` | 5.36 |
+| Light | Button text on the button | `#F3EAD7` | `#3D6B1E` | 5.29 |
+| Light | Button text on hover | `#F3EAD7` | `#3A601D` | 6.12 |
+| Light | Button and focus ring against the page | `#3D6B1E` | `#F3EAD7` | 5.29 |
+| Light | Highlighted words on the page | `#A62F1A` | `#F3EAD7` | 5.77 |
+| Light | Highlighted words on a card | `#A62F1A` | `#FAF5EA` | 6.35 |
+| Light | Text on the second accent | `#F3EAD7` | `#7A4E1C` | 5.99 |
+| Light | Second accent as text on the page | `#7A4E1C` | `#F3EAD7` | 5.99 |
+| Light | Second accent as text on a card | `#7A4E1C` | `#FAF5EA` | 6.58 |
 
-Two things fail as text and must stay decoration: tan-500 `#D19A55` on the light canvas (2.2),
-which is why gold text on light uses tan-700 (6.4), and the dark theme's strong border
-`#6B5B48` (2.9 on canvas), which is a border, not text.
+tan-500 `#D19A55` fails as text on a light page (about 2.2:1), so the light theme uses red-600
+and tan-700 instead.
+
+**Still Vintage's colors**, tracked in vintage-guild/vintage#528:
+
+- a few places read Vintage's teal or gold directly, such as the "3 roles" figure in the home hero, the "going" counts, poll bars and the boss ledger
+- the Discord embeds
+- the addon's theme
 
 ## Regenerating
 
