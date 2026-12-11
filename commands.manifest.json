@@ -2606,7 +2606,7 @@
     },
     {
       "name": "guild-profile-get",
-      "description": "The guild’s own words on the public pages: the hero’s pills (ruleset, raid nights, sizes, style) and intro, the About page’s lead and sections, the public Discord invite, and the contact email for privacy and terms questions. `updatedAt` is null while it shows the starter text no officer has saved.",
+      "description": "The guild’s own words on the public pages: the hero’s headline ({lead, accent}: the title reads lead then accent, the accent in the accent color), its pills (ruleset, raid nights, sizes, style) and intro, the About page’s lead and sections, the public Discord invite, and the contact email for privacy and terms questions. `updatedAt` is null while it shows the starter text no officer has saved.",
       "tier": "public",
       "mutation": false,
       "destructive": false,
@@ -2618,7 +2618,7 @@
     },
     {
       "name": "guild-profile-set",
-      "description": "Change the guild profile the public pages show. Give any of: `pills` (short hero facts, in order), `intro` (the hero paragraph), `aboutLead` (stored but no longer shown on any page), `aboutSections` (the About page: the whole list of {heading, body}; separate paragraphs in a body with a blank line), `discordInvite` (a discord.gg or discord.com/invite link, or null to remove it), `contactEmail` (or null). What you leave out stays as it is. Answers the profile as it now reads.",
+      "description": "Change the guild profile the public pages show. Give any of: `headline` ({lead, accent}: the visitor title, plain text, lead then accent in the accent color; accent may be empty), `pills` (short hero facts, in order), `intro` (the hero paragraph), `aboutLead` (stored but no longer shown on any page), `aboutSections` (the About page: the whole list of {heading, body}; separate paragraphs in a body with a blank line), `discordInvite` (a discord.gg or discord.com/invite link, or null to remove it), `contactEmail` (or null). What you leave out stays as it is. Answers the profile as it now reads.",
       "tier": "officer",
       "mutation": true,
       "destructive": false,
@@ -2626,6 +2626,24 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "headline": {
+            "type": "object",
+            "properties": {
+              "lead": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              },
+              "accent": {
+                "type": "string",
+                "maxLength": 40
+              }
+            },
+            "required": [
+              "lead",
+              "accent"
+            ]
+          },
           "pills": {
             "minItems": 1,
             "maxItems": 6,
@@ -2741,6 +2759,68 @@
         "required": [
           "roles"
         ]
+      }
+    },
+    {
+      "name": "guild-theme-get",
+      "description": "The guild’s colors over the site’s two themes (dark and light): per theme, the `accent` (buttons and focus), `highlight` (highlighted words and links), and `secondary` (the second accent), each a #rrggbb or absent for the default. `css` is the custom properties the site sets from them. `updatedAt` is null while the site shows its default colors.",
+      "tier": "public",
+      "mutation": false,
+      "destructive": false,
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "guild-theme-set",
+      "description": "Set the guild’s colors on the site. Give the whole theme: `dark` and `light`, each with any of `accent` (buttons and focus), `highlight` (highlighted words and links), `secondary` (the second accent) as #rrggbb. A color left out uses the site’s default, so {} resets every color. Text on a button is chosen to read; every color must reach WCAG AA (4.5:1 for text, 3:1 for the accent against the page) on the theme’s surfaces, or nothing is saved.",
+      "tier": "officer",
+      "mutation": true,
+      "destructive": false,
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "dark": {
+            "type": "object",
+            "properties": {
+              "accent": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              "highlight": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              "secondary": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              }
+            },
+            "additionalProperties": false
+          },
+          "light": {
+            "type": "object",
+            "properties": {
+              "accent": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              "highlight": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              "secondary": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
       }
     },
     {
