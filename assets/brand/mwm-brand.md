@@ -42,6 +42,8 @@ theme needs. Sampled values are marked.
 | bone-400 | `#B5A896` | Muted bone. Secondary text on dark |
 | **tan-300** | `#F3C38C` | Sampled: the bandage. Focus ring and highlights on dark |
 | tan-400 | `#E0AE6E` | Between the bandage and the shading. Links and accent text on dark |
+| venom-400 | `#8FBF4A` | Sampled: the venom pool in the hero art. Primary buttons on dark |
+| venom-700 | `#3D6B1E` | The pool darkened for parchment. Primary buttons on light |
 | **tan-500** | `#D19A55` | Sampled: skull shading (the wordmark's letter shading is `#C8934D`). The brand gold: buttons on dark, decoration on light |
 | tan-700 | `#7A4E1C` | The arrow shafts, darkened. Gold text and buttons on light |
 | **ink-975** | `#0A0A0C` | Sampled: the linework and wordmark fill. Sunken surfaces on dark |
@@ -65,7 +67,7 @@ colors take effect on the next page load, before the first paint. Three roles ch
 
 | Role | What it colors | Dark | Light |
 |---|---|---|---|
-| Accent | Primary buttons, the focus ring | tan-500 `#D19A55` | red-600 `#A62F1A` |
+| Accent | Primary buttons, the focus ring | venom-400 `#8FBF4A` | venom-700 `#3D6B1E` |
 | Highlight | Highlighted words, links | tan-400 `#E0AE6E` | red-600 `#A62F1A` |
 | Secondary | The second accent (badges, the tags beside it) | red-300 `#F0705A` | tan-700 `#7A4E1C` |
 
@@ -75,10 +77,12 @@ The site derives the rest:
 - The hover is the accent mixed 15% toward the text color.
 - The focus ring follows the accent.
 
-The input to set the theme, once Vintage's guild colors PR (vintage-guild/vintage#529) is deployed:
+Buttons take the venom green of the pool in the hero art, and highlighted words stay the bandage
+tan (dark) or the banner red (light), so a button never matches the title. The input, as set
+on 2026-12-10:
 
 ```json
-{"dark":{"accent":"#d19a55","highlight":"#e0ae6e","secondary":"#f0705a"},"light":{"accent":"#a62f1a","highlight":"#a62f1a","secondary":"#7a4e1c"}}
+{"dark":{"accent":"#8fbf4a","highlight":"#e0ae6e","secondary":"#f0705a"},"light":{"accent":"#3d6b1e","highlight":"#a62f1a","secondary":"#7a4e1c"}}
 ```
 
 `guild-theme-set` with `{}` resets to Vintage's colors.
@@ -96,17 +100,17 @@ passes AA, and most pass AAA (7:1).
 
 | Theme | Pair | Foreground | Background | Ratio |
 |---|---|---|---|---|
-| Dark | Button text on the button | `#100F15` | `#D19A55` | 7.69 |
-| Dark | Button text on hover | `#100F15` | `#D7A86B` | 8.81 |
-| Dark | Button and focus ring against the page | `#D19A55` | `#100F15` | 7.69 |
+| Dark | Button text on the button | `#100F15` | `#8FBF4A` | 8.83 |
+| Dark | Button text on hover | `#100F15` | `#9FC762` | 9.83 |
+| Dark | Button and focus ring against the page | `#8FBF4A` | `#100F15` | 8.83 |
 | Dark | Highlighted words on the page | `#E0AE6E` | `#100F15` | 9.49 |
 | Dark | Highlighted words on a card | `#E0AE6E` | `#23222C` | 7.82 |
 | Dark | Text on the second accent | `#100F15` | `#F0705A` | 6.51 |
 | Dark | Second accent as text on the page | `#F0705A` | `#100F15` | 6.51 |
 | Dark | Second accent as text on a card | `#F0705A` | `#23222C` | 5.36 |
-| Light | Button text on the button | `#F3EAD7` | `#A62F1A` | 5.77 |
-| Light | Button text on hover | `#F3EAD7` | `#942D1A` | 6.63 |
-| Light | Button and focus ring against the page | `#A62F1A` | `#F3EAD7` | 5.77 |
+| Light | Button text on the button | `#F3EAD7` | `#3D6B1E` | 5.29 |
+| Light | Button text on hover | `#F3EAD7` | `#3A601D` | 6.12 |
+| Light | Button and focus ring against the page | `#3D6B1E` | `#F3EAD7` | 5.29 |
 | Light | Highlighted words on the page | `#A62F1A` | `#F3EAD7` | 5.77 |
 | Light | Highlighted words on a card | `#A62F1A` | `#FAF5EA` | 6.35 |
 | Light | Text on the second accent | `#F3EAD7` | `#7A4E1C` | 5.99 |
