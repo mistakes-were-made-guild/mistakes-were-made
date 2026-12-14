@@ -118,6 +118,12 @@ DISCORD_GUILD_ID=      # the Vintage server id (real roles and members; role syn
 DISCORD_DEV_GUILD_ID=  # the bot test server (register commands instantly, experiment safely)
 ```
 
+**Mistakes Were Made (December 14, 2026).** `DISCORD_GUILD_ID` currently points to
+Bloodfen's server, the CEO's test server. Register Patch's retail `/mwm` command only in
+that guild. Keep the guild ID set and omit `--prune` to preserve other commands.
+Before moving to the production guild, confirm its ID with the owner, update the Convex
+setting and the registration target together, then verify the command list in that guild.
+
 The bot is invited with `bot` + `applications.commands` and only these permissions: View Channels,
 Send Messages, Embed Links, Read Message History, Add Reactions, and Mention Everyone (so the
 coordinator can ping a rank role that isn't mentionable). It needs the **Server Members** intent
